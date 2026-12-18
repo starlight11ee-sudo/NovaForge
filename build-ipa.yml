@@ -1,0 +1,90 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build NovaForge (unsigned)
+    # macos-15 ships Xcode 16.x with the iOS 18 SDK: new enough for
+    # every API this code uses, and a pinned image is more predictable
+    # than macos-latest, which moves under you.
+    runs-on: macos-15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # The repo holds the project as one zip so it can be uploaded
+      # from a phone in a single file; unpack it here.
+      - name: Unpack source zip
+        run: |
+          unzip -o NovaForge-source.zip -d source
+          ls source
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: source
+        run: xcodegen generate
+
+      - name: Build unsigned app
+        working-directory: source
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project NovaForge.xcodeproj \
+            -scheme NovaForge \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee build.log
+
+      - name: Package unsigned IPA
+        working-directory: source
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/NovaForge.app Payload/
+          zip -r NovaForge-unsigned.ipa Payload
+
+      - name: Verify packaged Info.plist (background audio / PiP)
+        working-directory: source
+        run: |
+          PLIST=Payload/NovaForge.app/Info.plist
+          echo "--- Packaged Info.plist ---"
+          plutil -p "$PLIST"
+          echo "Bundle ID: $(plutil -extract CFBundleIdentifier raw "$PLIST")"
+          echo "Version:   $(plutil -extract CFBundleShortVersionString raw "$PLIST") ($(plutil -extract CFBundleVersion raw "$PLIST"))"
+          if plutil -extract UIBackgroundModes xml1 -o - "$PLIST" | grep -q '<string>audio</string>'; then
+            echo "OK: UIBackgroundModes contains audio (PiP prerequisite packaged)"
+          else
+            echo "::error::UIBackgroundModes/audio missing from packaged Info.plist"
+            exit 1
+          fi
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaForge-unsigned-ipa
+          path: source/NovaForge-unsigned.ipa
+          retention-days: 14
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: source/build.log
+          retention-days: 14
+          if-no-files-found: ignore
