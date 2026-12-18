@@ -153,3 +153,15 @@ interruption restart, 5 s keep-alive heartbeat log (audio state,
 backgroundTimeRemaining, available memory), background-task
 expiry ends before logging, tunnel addresses (10.7/10.8) never
 announced via the route fallback, sendTLV entry log.
+
+## v6.5 (0.4.3 build 16) — keep-alive merge
+Merged the pairing keep-alive approach from the user's other Swift
+app (where pairing succeeded once, with no Picture in Picture):
+silent audio starts FIRST at the Pair tap, .playback/.default,
+full volume 1 s 8 kHz mono silence, interruption +
+media-services-reset observers, time-sensitive code notification.
+PiP is now opt-in via the Pair screen toggle, off by default,
+because with PiP live the process died ~17-22 s after the tap.
+Heartbeat logs every ~5 s (audioPlaying, bgRemaining, availMem).
+Removed the INFOPLIST_KEY_UIBackgroundModes duplicate; the manual
+Info.plist carries UIBackgroundModes: audio.

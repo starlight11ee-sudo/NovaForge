@@ -55,17 +55,25 @@ extension AppState {
             pipError = ""
         }
         requestNotificationPermission()
-        // Picture in Picture is what keeps NovaForge running (and
-        // shows the code) while the user is in Settings. Without
-        // it iOS suspends the app and the device's pair-setup
-        // connection is never handled, so no code is ever made.
-        // The Pair screen embeds pairingPiP.hostView, so the layer
-        // is in a window when this runs from the Start Pairing tap.
+        // Keep-alive FIRST, before announcing: silent audio under
+        // a .playback session, as in the user's other Swift app
+        // where pairing succeeded without Picture in Picture.
+        KeepAlive.shared.start()
+        // PiP is opt-in (off by default): with PiP live this app
+        // died ~17-22 s after the Pair tap in the background.
+        // The code is shown in-app and as a time-sensitive
+        // notification instead.
+        let pipEnabled = UserDefaults.standard
+            .bool(forKey: "novaforge.pipEnabled")
+        logs.log("pair: keep-alive started; PiP "
+            + (pipEnabled ? "enabled" : "off (default)"))
         pairingPiP.update(
             headline: "NovaForge pairing", bigText: "",
             detail: "Open Settings, then Developer Mode, "
                 + "then Pair with NovaForge")
-        pairingPiP.start()
+        if pipEnabled {
+            pairingPiP.start()
+        }
         logs.log("pair: starting")
         do {
             let record = try await runner.run { [weak self] event in
@@ -93,7 +101,7 @@ extension AppState {
                             headline: "Enter this code in Settings",
                             bigText: code,
                             detail: "Attempt \(attempt) of 3")
-                        self.postPairingCodeNotification(code)
+                        KeepAlive.shared.notify(code: code)
                     case .dropped:
                         self.pairingCode = ""
                         self.pairingStatus =
@@ -136,6 +144,7 @@ extension AppState {
             }
             logs.log("pair: UI updated after pairing")
             pairingPiP.stop()
+            KeepAlive.shared.stop()
             logs.log("pair: paired with \(record.peer.name)")
         } catch {
             await MainActor.run {
@@ -147,6 +156,7 @@ extension AppState {
                 headline: "Pairing stopped", bigText: "",
                 detail: "\(error)")
             pairingPiP.stop()
+            KeepAlive.shared.stop()
             logs.log("pair: \(error)")
             throw error
         }

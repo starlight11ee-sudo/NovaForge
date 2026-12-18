@@ -14,8 +14,8 @@ settings:
     # not a valid SWIFT_VERSION and can fail the build. The code uses
     # no Swift 6-only features, so Swift 5 mode is correct.
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.4.2"
-    CURRENT_PROJECT_VERSION: "15"
+    MARKETING_VERSION: "0.4.3"
+    CURRENT_PROJECT_VERSION: "16"
 
 targets:
   NovaForge:
@@ -31,9 +31,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.novaforge.app
         PRODUCT_NAME: NovaForge
         INFOPLIST_FILE: NovaForge/Info.plist
-        # audio: Picture in Picture code window + silent-audio
-        # keep-alive while pairing (also in Info.plist itself).
-        INFOPLIST_KEY_UIBackgroundModes: audio
+        # UIBackgroundModes (audio) lives in NovaForge/Info.plist
+        # itself; no INFOPLIST_KEY duplicate.
         GENERATE_INFOPLIST_FILE: NO
         # No asset catalog yet, so no ASSETCATALOG_COMPILER_APPICON_NAME:
         # pointing it at a missing AppIcon set can fail actool in CI.

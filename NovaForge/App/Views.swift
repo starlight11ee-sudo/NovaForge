@@ -111,6 +111,8 @@ struct PairingPiPHostRepresentable: UIViewRepresentable {
 
 struct PairDeviceView: View {
     @EnvironmentObject private var state: AppState
+    @AppStorage("novaforge.pipEnabled")
+    private var pipEnabled: Bool = false
     @State private var alertMessage: String?
     @State private var pairingFileURL: URL?
 
@@ -182,6 +184,8 @@ struct PairDeviceView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                Toggle("Floating code window (Picture in Picture)",
+                       isOn: $pipEnabled)
                 if state.isPairing {
                     HStack {
                         ProgressView()
