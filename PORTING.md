@@ -165,3 +165,20 @@ because with PiP live the process died ~17-22 s after the tap.
 Heartbeat logs every ~5 s (audioPlaying, bgRemaining, availMem).
 Removed the INFOPLIST_KEY_UIBackgroundModes duplicate; the manual
 Info.plist carries UIBackgroundModes: audio.
+
+## v6.6 (0.4.4 build 17) — proven PiPController design
+Replaced PairingPiP internals with the design from the user's
+newer other Swift app, where pairing + PiP work with no crash:
+one layer/controller created once and reused, control timebase
+set once at init (host clock, rate 1, never re-anchored/flushed
+on start), DispatchSourceTimer 500 ms on main queue, fresh
+640x360 BGRA IOSurface frame drawn every render (including
+backgrounded), duration invalid + PTS host-now +
+DisplayImmediately attachment, flush-if-failed then unconditional
+enqueue, setPlaying no-op, live time range. Removed cached
+frames, corner-pixel toggle, isReadyForMoreMediaData guard,
+fresh-controller-per-run, and PiP's own silent audio (KeepAlive
+runs together with PiP, started first). PiP default ON again via
+new defaults key novaforge.pipEnabled.v2; content updates mirror
+the proven app (Pairing/Connected/spaced code/Paired/Failed,
+stop after 5 s).

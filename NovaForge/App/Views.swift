@@ -102,17 +102,15 @@ struct PairingPiPHostRepresentable: UIViewRepresentable {
         manager.hostView
     }
 
-    func updateUIView(_ uiView: PairingPiPHostView, context: Context) {
-        manager.renderPreview()
-    }
+    func updateUIView(_ uiView: PairingPiPHostView, context: Context) {}
 }
 
 // MARK: - Pair device
 
 struct PairDeviceView: View {
     @EnvironmentObject private var state: AppState
-    @AppStorage("novaforge.pipEnabled")
-    private var pipEnabled: Bool = false
+    @AppStorage("novaforge.pipEnabled.v2")
+    private var pipEnabled: Bool = true
     @State private var alertMessage: String?
     @State private var pairingFileURL: URL?
 

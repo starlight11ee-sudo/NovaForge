@@ -12,9 +12,8 @@ import UserNotifications
 /// observers that restart playback, a background task, and a
 /// time-sensitive notification carrying the code.
 ///
-/// PiP is now opt-in (off by default): in this app the process
-/// died ~17-22 s after the Pair tap with PiP live, while the
-/// no-PiP app paired. KeepAlive is the primary mechanism.
+/// Runs together with the PiP code window (PairingPiP.swift,
+/// proven design adopted in v6.6), started first at the Pair tap.
 public final class KeepAlive {
     public static let shared = KeepAlive()
 

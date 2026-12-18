@@ -59,18 +59,19 @@ extension AppState {
         // a .playback session, as in the user's other Swift app
         // where pairing succeeded without Picture in Picture.
         KeepAlive.shared.start()
-        // PiP is opt-in (off by default): with PiP live this app
-        // died ~17-22 s after the Pair tap in the background.
-        // The code is shown in-app and as a time-sensitive
-        // notification instead.
+        // PiP on by default (v6.6 proven PiPController design,
+        // running together with KeepAlive silent audio as in the
+        // user's other app). New defaults key so the stored
+        // v6.5 off value does not carry over.
         let pipEnabled = UserDefaults.standard
-            .bool(forKey: "novaforge.pipEnabled")
+            .object(forKey: "novaforge.pipEnabled.v2") as? Bool
+            ?? true
         logs.log("pair: keep-alive started; PiP "
-            + (pipEnabled ? "enabled" : "off (default)"))
+            + (pipEnabled ? "enabled (default)" : "off"))
         pairingPiP.update(
-            headline: "NovaForge pairing", bigText: "",
-            detail: "Open Settings, then Developer Mode, "
-                + "then Pair with NovaForge")
+            headline: "NovaForge", bigText: "Pairing\u{2026}",
+            detail: "Settings \u{203A} Privacy & Security "
+                + "\u{203A} Developer Mode \u{203A} Pair with NovaForge")
         if pipEnabled {
             pairingPiP.start()
         }
@@ -85,9 +86,9 @@ extension AppState {
                             "Open Settings → Privacy & Security → "
                             + "Developer Mode → Pair with NovaForge"
                         self.pairingPiP.update(
-                            headline: "NovaForge pairing", bigText: "",
-                            detail: "Tap Pair with NovaForge in "
-                                + "Settings, then enter your passcode")
+                            headline: "NovaForge",
+                            bigText: "Connected",
+                            detail: "Wait for the code\u{2026}")
                     case .code(let code, let attempt):
                         self.logs.log("pair: code shown in app "
                             + "(attempt \(attempt))")
@@ -98,9 +99,11 @@ extension AppState {
                             + "Pair with NovaForge and enter it "
                             + "(attempt \(attempt))"
                         self.pairingPiP.update(
-                            headline: "Enter this code in Settings",
-                            bigText: code,
-                            detail: "Attempt \(attempt) of 3")
+                            headline: "NovaForge",
+                            bigText: String(code.prefix(3)) + " "
+                                + String(code.dropFirst(3)),
+                            detail: "Type this on the iPhone "
+                                + "\u{00B7} try \(attempt) of 3")
                         KeepAlive.shared.notify(code: code)
                     case .dropped:
                         self.pairingCode = ""
@@ -129,8 +132,9 @@ extension AppState {
                         self.logs.log("pair: paired event in UI")
                         self.pairingStatus = "Paired with \(name)"
                         self.pairingPiP.update(
-                            headline: "Paired", bigText: "",
-                            detail: "Paired with \(name)")
+                            headline: "NovaForge",
+                            bigText: "Paired \u{2713}",
+                            detail: name)
                     }
                 }
             }
@@ -143,7 +147,7 @@ extension AppState {
                 pairingStatus = "Paired with \(pairedDeviceName)"
             }
             logs.log("pair: UI updated after pairing")
-            pairingPiP.stop()
+            pairingPiP.stop(after: 5)
             KeepAlive.shared.stop()
             logs.log("pair: paired with \(record.peer.name)")
         } catch {
@@ -153,9 +157,9 @@ extension AppState {
                 pairingStatus = "\(error)"
             }
             pairingPiP.update(
-                headline: "Pairing stopped", bigText: "",
-                detail: "\(error)")
-            pairingPiP.stop()
+                headline: "NovaForge", bigText: "Failed",
+                detail: String("\(error)".prefix(70)))
+            pairingPiP.stop(after: 5)
             KeepAlive.shared.stop()
             logs.log("pair: \(error)")
             throw error
