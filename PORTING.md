@@ -137,3 +137,19 @@ M6 key/signature length guards, async background-task begin/end.
   write loop, session socket protected from shutdown after proof OK,
   background-task expiry ends synchronously, log/record files use
   completeUntilFirstUserAuthentication protection.
+
+## v6.4 (0.4.2 build 15)
+
+Process died ~17-22 s after Pair tap regardless of stage (M6 send
+in attempt 2, announcing in attempt 1): keep-alive failure, not
+protocol. The original kept a-shell alive with a canvas
+captureStream(8 fps) redrawn at 4 fps with a toggling 1x1 pixel,
+muted video, replay on pause/visibilitychange — no silent audio.
+Ours enqueued byte-identical static frames with 1 s duration at
+2 fps. Fixes: toggling corner pixel every frame, frame duration
+matched to the 0.5 s interval, 44.1 kHz stereo 1-LSB near-silence
+(was 8 kHz mono digital zero) with play()/isPlaying logging and
+interruption restart, 5 s keep-alive heartbeat log (audio state,
+backgroundTimeRemaining, available memory), background-task
+expiry ends before logging, tunnel addresses (10.7/10.8) never
+announced via the route fallback, sendTLV entry log.

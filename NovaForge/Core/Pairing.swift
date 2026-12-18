@@ -205,8 +205,8 @@ public final class PairingRunner {
                 .beginBackgroundTask(withName: "NovaForge pairing") {
                     [weak self] in
                     guard let self = self else { return }
-                    NovaLog.log("pair: background time expired")
-                    // End synchronously here: dispatching to the
+                    // End synchronously here, before any logging
+                    // (the log fsyncs): dispatching to the
                     // main queue can miss iOS's expiry deadline
                     // (watchdog kill) if the main runloop is busy
                     // with PiP frames.
@@ -220,6 +220,9 @@ public final class PairingRunner {
                     // for the user to finish typing the code. The
                     // pre-issued code + PiP/silent audio are the
                     // primary keep-alives; this is only a cushion.
+                    NovaLog.log("pair: background time expired, "
+                        + "bgRemaining "
+                        + "\(String(format: "%.0f", UIApplication.shared.backgroundTimeRemaining))s")
                     if self.backgroundWanted
                         && self.backgroundRenewals < 10 {
                         self.backgroundRenewals += 1
@@ -449,7 +452,7 @@ private final class PairingEngine {
         let wayNames: String = ways.map { $0.id }.joined(separator: ", ")
         log("announcing “\(PairingConstants.displayName)” on port "
             + "\(listener.port) through \(wayNames); A \(net.wifiIP ?? ""), "
-            + "TTL \(Self.ttl) s")
+            + "via \(net.wifiIface), TTL \(Self.ttl) s")
         setState(.announcing)
         onEvent(.waiting)
         // Pre-issue the code now, while the user is still looking
@@ -949,7 +952,10 @@ private func pairingDiscoverNet() -> PairingNetInfo {
     }
 
     if info.wifiIP == nil, let route: String = pairingRouteAddress(),
-       !route.hasPrefix("10.7.") {
+       !route.hasPrefix("10.7."), !route.hasPrefix("10.8.") {
+        // 10.7/10.8 are tunnel addresses (WireGuard loopback /
+        // VPN): announcing one means Settings dials into the
+        // tunnel and never connects (seen 2026-12-18 attempt 1).
         info.wifiIP = route
         info.wifiBroadcast = pairingBroadcast(
             addr: route, mask: "255.255.255.0")
@@ -1699,6 +1705,7 @@ private final class PairingHostSession {
 
     private func sendTLV(_ entries: [(kind: UInt8, value: Data)],
                          label: String = "TLV") throws {
+        log("\(label): sendTLV entered")
         let tlv: Data = TLV8.encode(entries)
         let data: String = tlv.base64EncodedString()
         log("\(label): TLV8 \(tlv.count) bytes, base64 "

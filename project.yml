@@ -14,8 +14,8 @@ settings:
     # not a valid SWIFT_VERSION and can fail the build. The code uses
     # no Swift 6-only features, so Swift 5 mode is correct.
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.4.1"
-    CURRENT_PROJECT_VERSION: "14"
+    MARKETING_VERSION: "0.4.2"
+    CURRENT_PROJECT_VERSION: "15"
 
 targets:
   NovaForge:

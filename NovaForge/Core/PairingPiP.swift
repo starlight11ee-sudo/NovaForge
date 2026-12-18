@@ -70,6 +70,8 @@ public final class PairingPictureInPicture: NSObject {
     private var cachedBytesPerRow: Int = 0
     private var cachedTextKey: String = ""
     private var framesEnqueued: Int = 0
+    private var frameTick: Int = 0
+    private var audioObserverInstalled: Bool = false
     private var lastPTS: CMTime = CMTime.invalid
 
     public private(set) var isActive: Bool = false
@@ -365,6 +367,15 @@ public final class PairingPictureInPicture: NSObject {
                 }
             }
         }
+        // Flip one corner pixel every frame (the original canvas
+        // stream did exactly this at 4 fps): a PiP stream of
+        // byte-identical static frames can be treated by iOS as
+        // paused, which removes the keep-alive.
+        frameTick += 1
+        if let base = base, bytesPerRow >= 4 {
+            let corner = base.assumingMemoryBound(to: UInt8.self)
+            corner[0] = (frameTick % 2 == 0) ? 0x10 : 0x11
+        }
         CVPixelBufferUnlockBaseAddress(buffer, [])
 
         var format: CMVideoFormatDescription?
@@ -384,7 +395,7 @@ public final class PairingPictureInPicture: NSObject {
         }
         lastPTS = now
         var timing = CMSampleTimingInfo(
-            duration: CMTime(value: 1, timescale: 1),
+            duration: CMTime(value: 1, timescale: 2),
             presentationTimeStamp: now,
             decodeTimeStamp: CMTime.invalid)
         var sample: CMSampleBuffer?
@@ -410,6 +421,7 @@ public final class PairingPictureInPicture: NSObject {
                 + "flushing")
             displayLayer.flush()
             lastPTS = CMTime.invalid
+            return
         }
         guard displayLayer.isReadyForMoreMediaData else {
             if framesEnqueued % 20 == 0 {
@@ -425,6 +437,28 @@ public final class PairingPictureInPicture: NSObject {
             NovaLog.log("pip: frame enqueued #\(framesEnqueued) "
                 + "(foreground \(inForeground), cached "
                 + "\(freshImage == nil))")
+        }
+        if framesEnqueued % 10 == 0 {
+            // Keep-alive heartbeat: if the process dies in the
+            // background, the last heartbeat shows whether audio
+            // was really playing, how much background time iOS
+            // said remained, and whether memory was collapsing
+            // (jetsam) or healthy (suspension/kill).
+            let session = AVAudioSession.sharedInstance()
+            let bg: Double =
+                UIApplication.shared.backgroundTimeRemaining
+            let bgText: String = bg > 1_000_000
+                ? "unlimited" : String(format: "%.0fs", bg)
+            let availMB: Int =
+                Int(os_proc_available_memory() / (1024 * 1024))
+            NovaLog.log("pip: heartbeat #\(framesEnqueued) "
+                + "appState \(UIApplication.shared.applicationState.rawValue) "
+                + "pipActive \(controller?.isPictureInPictureActive ?? false) "
+                + "audioPlaying \(silentPlayer?.isPlaying ?? false) "
+                + "audioTime "
+                + "\(String(format: "%.1f", silentPlayer?.currentTime ?? -1)) "
+                + "otherAudio \(session.isOtherAudioPlaying) "
+                + "bgRemaining \(bgText) availMem \(availMB)MB")
         }
     }
 
@@ -508,15 +542,56 @@ public final class PairingPictureInPicture: NSObject {
                 return
             }
         }
-        silentPlayer?.play()
+        if !audioObserverInstalled {
+            audioObserverInstalled = true
+            NotificationCenter.default.addObserver(
+                forName: AVAudioSession.interruptionNotification,
+                object: nil, queue: .main) { [weak self] note in
+                guard let self = self, self.wantsPiP else { return }
+                let typeValue: UInt = (note.userInfo?[
+                    AVAudioSessionInterruptionTypeKey] as? NSNumber)?
+                    .uintValue ?? 0
+                NovaLog.log("pip: audio interruption type "
+                    + "\(typeValue)")
+                if typeValue
+                    == AVAudioSession.InterruptionType.ended.rawValue {
+                    try? AVAudioSession.sharedInstance()
+                        .setActive(true)
+                    self.silentPlayer?.play()
+                }
+            }
+        }
+        let started: Bool = silentPlayer?.play() ?? false
+        let session = AVAudioSession.sharedInstance()
+        NovaLog.log("pip: silent audio play() \(started), "
+            + "isPlaying \(silentPlayer?.isPlaying ?? false), "
+            + "duration "
+            + "\(String(format: "%.1f", silentPlayer?.duration ?? -1))s, "
+            + "category \(session.category.rawValue), "
+            + "mode \(session.mode.rawValue), "
+            + "otherAudio \(session.isOtherAudioPlaying)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            [weak self] in
+            guard let self = self, self.wantsPiP else { return }
+            NovaLog.log("pip: silent audio after 1s isPlaying "
+                + "\(self.silentPlayer?.isPlaying ?? false), "
+                + "time "
+                + "\(String(format: "%.2f", self.silentPlayer?.currentTime ?? -1))")
+            if self.silentPlayer?.isPlaying != true {
+                self.silentPlayer?.play()
+            }
+        }
     }
 
-    /// 16-bit mono PCM WAV of pure silence, built in code so no
-    /// audio asset has to ship in the zip.
+    /// 16-bit stereo PCM WAV of near-silence at 44.1 kHz, built in
+    /// code so no audio asset has to ship in the zip. Standard
+    /// rate/channels with a 1-LSB signal: an 8 kHz mono track of
+    /// pure digital silence can be treated as not really playing.
     private static func silentWAVData(seconds: Int) -> Data {
-        let sampleRate: Int = 8000
+        let sampleRate: Int = 44100
+        let channels: Int = 2
         let samples: Int = sampleRate * seconds
-        let dataBytes: Int = samples * 2
+        let dataBytes: Int = samples * channels * 2
         var data = Data()
         func appendText(_ text: String) {
             data.append(Data(text.utf8))
@@ -535,14 +610,25 @@ public final class PairingPictureInPicture: NSObject {
         appendText("fmt ")
         append32(16)                 // fmt chunk size
         append16(1)                  // PCM
-        append16(1)                  // mono
+        append16(UInt16(channels))
         append32(UInt32(sampleRate))
-        append32(UInt32(sampleRate * 2))  // byte rate
-        append16(2)                  // block align
+        append32(UInt32(sampleRate * channels * 2))  // byte rate
+        append16(UInt16(channels * 2))  // block align
         append16(16)                 // bits per sample
         appendText("data")
         append32(UInt32(dataBytes))
-        data.append(Data(count: dataBytes))  // silence
+        // 1-LSB alternating signal: inaudible, but not digital zero.
+        var pcm = Data(count: dataBytes)
+        pcm.withUnsafeMutableBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            let words = base.assumingMemoryBound(to: Int16.self)
+            var i: Int = 0
+            while i < samples * channels {
+                words[i] = (i % 2 == 0) ? 1 : -1
+                i += 1
+            }
+        }
+        data.append(pcm)
         return data
     }
 }
@@ -591,8 +677,12 @@ extension PairingPictureInPicture:
         // The code display is effectively live; keep the timebase
         // running even if the user taps pause in the PiP window, so
         // frames keep flowing and the process stays alive.
+        NovaLog.log("pip: setPlaying \(playing)")
         if let timebase = timebase {
             CMTimebaseSetRate(timebase, rate: 1.0)
+        }
+        if wantsPiP && silentPlayer?.isPlaying != true {
+            silentPlayer?.play()
         }
     }
 
