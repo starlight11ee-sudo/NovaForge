@@ -2,12 +2,31 @@ import SwiftUI
 
 struct AppIDsView: View {
     @EnvironmentObject var model: AppModel
+
+    private var emptyText: String {
+        if !model.signedIn {
+            return "Sign in first (Account tab, step 2), then load "
+                + "your App IDs. The signing certificate is prepared "
+                + "automatically when you sign."
+        }
+        if model.busy {
+            return "Loading your App IDs…"
+        }
+        if model.appIDsLoaded {
+            return "No App IDs on this team yet. Sign an app and "
+                + "NovaForge creates one for it."
+        }
+        return "Tap Load App IDs to see this team's App IDs. The "
+            + "signing certificate is prepared automatically when "
+            + "you sign."
+    }
+
     var body: some View {
         Page(title: "App IDs") {
             Button("Load App IDs") { model.loadAppIDs() }
                 .buttonStyle(PrimaryButtonStyle()).disabled(model.busy)
             if model.appIDs.isEmpty {
-                Card { Text("Sign in first, then load your App IDs. The signing certificate is prepared automatically when you sign.").font(.footnote).foregroundStyle(.secondary) }
+                Card { Text(emptyText).font(.footnote).foregroundStyle(.secondary) }
             } else {
                 Card(padding: 4) {
                     VStack(spacing: 0) {
@@ -26,6 +45,10 @@ struct AppIDsView: View {
                     }
                 }
             }
+        }
+        .onAppear { model.loadAppIDsIfNeeded() }
+        .onChange(of: model.apple.phase) { _, _ in
+            model.loadAppIDsIfNeeded()
         }
     }
 }

@@ -9,6 +9,15 @@ struct AccountView: View {
     @EnvironmentObject var theme: ThemeManager
     @State private var showLog = false
     @State private var showDiag = false
+    /// The theme picker stays hidden behind its row until asked
+    /// for; the choice is remembered.
+    @AppStorage("themePickerShown") private var showThemes = false
+
+    private var currentThemeName: String {
+        if theme.isNormal { return "Normal" }
+        return Palette.all.first { $0.id == theme.themeID }?.name
+            ?? "Theme"
+    }
 
     private var appleSignedIn: Bool {
         if case .signedIn = model.apple.phase { return true }
@@ -30,26 +39,80 @@ struct AccountView: View {
 
             Card {
                 VStack(alignment: .leading, spacing: 12) {
+                    Text("LiveContainer")
+                        .font(.system(size: 19, weight: .semibold,
+                                      design: .serif))
+                        .foregroundStyle(.primary)
+                    Text("One tap sends your certificate straight "
+                         + "into LiveContainer. No file, no password.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button("Add to LiveContainer") {
+                        model.addToLiveContainer()
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(model.busy)
+                    Button("Save .p12 to Files") {
+                        model.saveP12ToFiles()
+                    }
+                    .buttonStyle(GhostButtonStyle())
+                    .disabled(model.busy)
+                    Button("Save pairing.plist to Files") {
+                        model.savePairingToFiles()
+                    }
+                    .buttonStyle(GhostButtonStyle())
+                    .disabled(model.busy)
+                }
+            }
+
+            Card {
+                VStack(alignment: .leading, spacing: 12) {
                     Text("Appearance")
                         .font(.system(size: 19, weight: .semibold,
                                       design: .serif))
                         .foregroundStyle(.primary)
                     AppearanceSelector()
 
-                    Text("Theme")
-                        .font(.system(size: 19, weight: .semibold,
-                                      design: .serif))
-                        .foregroundStyle(.primary)
-                        .padding(.top, 4)
-                    LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 10),
-                                  GridItem(.flexible(), spacing: 10)],
-                        spacing: 10
-                    ) {
-                        ForEach(Palette.all) { palette in
-                            ThemeChip(palette: palette)
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            showThemes.toggle()
                         }
-                        NormalChip()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text("Theme")
+                                .font(.system(size: 19,
+                                              weight: .semibold,
+                                              design: .serif))
+                                .foregroundStyle(.primary)
+                            Text(currentThemeName)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text(showThemes ? "Hide" : "Show")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Image(systemName: showThemes
+                                  ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 13,
+                                              weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                    if showThemes {
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 10),
+                                      GridItem(.flexible(), spacing: 10)],
+                            spacing: 10
+                        ) {
+                            ForEach(Palette.all) { palette in
+                                ThemeChip(palette: palette)
+                            }
+                            NormalChip()
+                        }
                     }
 
                     Toggle("Transparent", isOn: $theme.transparent)

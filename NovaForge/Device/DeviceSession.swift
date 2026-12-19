@@ -25,9 +25,8 @@ import Foundation
 /// shutting the sockets down and failing the TCP stack.
 ///
 /// Port of: device/session.py + device/services.py +
-/// device/rppairing.py (client side). JIT is out of scope; the
-/// house_arrest service and AFC file reading, which only JIT used,
-/// are not ported. misagent profile removal is not in the original
+/// device/rppairing.py (client side). JIT lives in Device/JIT.swift
+/// on top of `openService`. misagent profile removal is not in the original
 /// services, so there is no removeProfile here.
 /// NOTE: not compiled/tested yet; ported line by line from the Python.
 public struct DeviceSessionError: Error, CustomStringConvertible, LocalizedError {
@@ -228,6 +227,28 @@ public final class DeviceSession {
 
     public func uninstallApp(bundleID: String) async throws {
         try await runBlocking { try self.uninstallBlocking(bundleID) }
+    }
+
+    /// True when RSD offered this service on the live session.
+    public func hasService(_ name: String) -> Bool {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return services[name] != nil
+    }
+
+    /// Runs blocking work on the session's serial queue (the JIT
+    /// flow: cryptexd, app service, debugserver setup). The work
+    /// must not call the async API above (it would deadlock).
+    func performBlocking<T>(
+        _ work: @escaping () throws -> T) async throws -> T {
+        try await runBlocking(work)
+    }
+
+    /// A raw tunnel TCP connection to an RSD service, for the
+    /// RemoteXPC services (cryptexd, CoreDevice app service) and
+    /// debugserver. Blocking; call on the session queue.
+    func openService(_ names: [String]) throws -> DeviceTCPConnection {
+        try snapshot().connect(names: names)
     }
 
     // MARK: Blocking plumbing

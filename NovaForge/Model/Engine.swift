@@ -32,13 +32,9 @@ typealias Progress = (_ fraction: Double, _ message: String) -> Void
 typealias LogSink = (_ level: LogLevel, _ text: String) -> Void
 
 enum EngineError: LocalizedError {
-    case notPorted(String)
     case message(String)
     var errorDescription: String? {
         switch self {
-        case .notPorted(let what):
-            return "\(what) is not ported to Swift yet. "
-                + "Nothing was changed on the phone."
         case .message(let text):
             return text
         }

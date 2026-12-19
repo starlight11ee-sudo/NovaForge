@@ -22,8 +22,46 @@ final class PairingService: ObservableObject {
     private var wrong = 0
 
     init() {
+        Self.importBundledPairingIfNeeded()
         if let d = try? Data(contentsOf: PairingRecord.fileURL), let r = PairingRecord.load(d) {
             record = r; phase = .paired(r.peer.name.isEmpty ? "your iPhone" : r.peer.name)
+        }
+    }
+
+    /// Pairing auto-import: when NovaForge was signed by the Python
+    /// app, the signer embeds its pairing record as `pairing.plist`
+    /// in the .app root, so this install needs no re-pairing. A
+    /// valid bundled record that differs from the stored one
+    /// replaces it; an invalid bundled file changes nothing and
+    /// the existing record is kept.
+    private static func importBundledPairingIfNeeded() {
+        let candidates = [
+            Bundle.main.bundleURL.appendingPathComponent("pairing.plist"),
+            Bundle.main.url(forResource: "pairing",
+                            withExtension: "plist"),
+        ].compactMap { $0 }
+        guard let bundled = candidates.first(where: {
+            FileManager.default.fileExists(atPath: $0.path)
+        }), let data = try? Data(contentsOf: bundled) else { return }
+        guard let record = PairingRecord.load(data),
+              !record.host.identifier.isEmpty,
+              !record.peer.identifier.isEmpty
+                || !record.peer.publicKey.isEmpty else {
+            Diagnostics.logDevice(
+                "pairing: bundled pairing.plist is not a valid "
+                + "pairing record; keeping the stored record")
+            return
+        }
+        let stored = try? Data(contentsOf: PairingRecord.fileURL)
+        if stored == data { return }
+        do {
+            try data.write(to: PairingRecord.fileURL, options: [.atomic])
+            Diagnostics.logDevice(
+                "pairing: imported bundled pairing file")
+        } catch {
+            Diagnostics.logDevice(
+                "pairing: bundled pairing import failed: "
+                + error.localizedDescription)
         }
     }
 

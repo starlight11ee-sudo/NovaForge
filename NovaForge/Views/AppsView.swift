@@ -3,6 +3,19 @@ import SwiftUI
 struct AppsView: View {
     @EnvironmentObject var model: AppModel
 
+    private var emptyText: String {
+        if model.pairing.record == nil {
+            return "No apps yet. Pair your iPhone (Account tab, "
+                + "step 1), then scan. Only apps installed through "
+                + "pairing are shown."
+        }
+        if model.busy {
+            return "Scanning…"
+        }
+        return "No apps yet. Tap Scan installed apps. Only apps "
+            + "installed through pairing are shown."
+    }
+
     var body: some View {
         Page(title: "Apps") {
             Button("Scan installed apps") { model.scanApps() }
@@ -11,7 +24,7 @@ struct AppsView: View {
                 .buttonStyle(GhostButtonStyle()).disabled(model.busy)
 
             if model.apps.isEmpty {
-                Card { Text("No apps yet. Pair your iPhone, then scan. Only apps installed through pairing are shown.").font(.footnote).foregroundStyle(.secondary) }
+                Card { Text(emptyText).font(.footnote).foregroundStyle(.secondary) }
             } else {
                 Card(padding: 4) {
                     VStack(spacing: 0) {

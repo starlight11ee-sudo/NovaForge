@@ -6,7 +6,7 @@ import Foundation
 /// profile refresh) ported in Device/ and Sign/.
 ///
 /// Nothing here fakes success: every step either talks to Apple / the
-/// phone or throws. JIT is the one stub (see `enableJIT`).
+/// phone or throws.
 @MainActor
 final class DeviceEngine {
     let wg = WGLoop()
@@ -653,9 +653,102 @@ final class DeviceEngine {
         return created
     }
 
-    // MARK: - JIT (stub, honest)
+    // MARK: - JIT
 
-    func enableJIT(ident: String) throws {
-        throw EngineError.notPorted("JIT")
+    /// Enables JIT for one scanned app and starts it, the Python
+    /// flow: install the developer disk image once when cryptexd
+    /// offers it and it is missing (older iPhones have no
+    /// cryptexd; the check is then skipped, as in Python), refresh
+    /// the session so debugserver appears, launch the app and
+    /// attach. Served apps keep being served on JIT's own thread.
+    func enableJIT(app: InstalledApp,
+                   record: PairingRecord?,
+                   log: @escaping LogSink,
+                   progress: @escaping Progress) async throws {
+        func stage(_ fraction: Double, _ message: String) {
+            progress(fraction, message)
+            log(.info, message)
+            Diagnostics.logDevice("jit: \(message)")
+        }
+        stage(0.05, "Connecting to the phone")
+        var session = try await connect(record: record)
+        let script = JIT.scriptFor(name: app.name, bundleID: app.ident)
+        stage(0.10, "Checking the developer disk image")
+        var have = true
+        do {
+            have = try await session.performBlocking {
+                try JIT.ddiInstalled(session)
+            }
+        } catch {
+            log(.warn, "Disk image check skipped: \(errorText(error))")
+            Diagnostics.logDevice(
+                "jit: disk image check skipped: \(errorText(error))")
+            have = true
+        }
+        if !have {
+            stage(0.20, "Installing the developer disk image (one time)")
+            let installedNow = try await session.performBlocking {
+                try JIT.ensureDDI(session) { message in
+                    progress(0.45, message)
+                    Diagnostics.logDevice("jit: \(message)")
+                }
+            }
+            if installedNow {
+                // debugserver only appears in a fresh RSD list.
+                disconnect()
+                stage(0.70, "Reconnecting to the phone")
+                session = try await connect(record: record)
+            }
+        }
+        stage(0.80, "Starting \(app.name) with JIT")
+        let live = session
+        let message = try await live.performBlocking {
+            try JIT.enable(live, bundleID: app.ident, name: app.name,
+                           script: script) { text in
+                progress(0.90, text)
+            }
+        }
+        progress(1, message)
+        log(.ok, "[ok] \(message)")
+        if script != .detach {
+            log(.info, "Keep NovaForge running in the background "
+                + "while \(app.name) starts; it asks for JIT memory "
+                + "as it launches.")
+        }
+    }
+
+    // MARK: - Certificate export (LiveContainer / .p12)
+
+    /// NovaForge's signing certificate as a .p12, protected by the
+    /// certificate's machine id — the file/password pair
+    /// LiveContainer imports, and what the
+    /// livecontainer://certificate URL carries. Creates or reuses
+    /// the certificate exactly like signing does (7460 surfaces in
+    /// the message so the automatic revoke prompt appears).
+    func exportCertificate(apple: AppleLoginService)
+        async throws -> (p12: Data, password: String) {
+        let portal = try await apple.portal()
+        let team = try await apple.team(portal)
+        let cert: DevCert
+        do {
+            cert = try await portal.certificate(team: team.id)
+        } catch let e as PortalError where e.code == Portal.certsFull {
+            throw EngineError.message(
+                "This team already has the most development "
+                + "certificates Apple allows (code 7460).")
+        }
+        guard !cert.machineID.isEmpty else {
+            throw EngineError.message(
+                "This certificate has no machine id, so it cannot "
+                + "be exported.")
+        }
+        let key = try SigningKey.loadOrCreate()
+        let blob = try P12.make(certDER: cert.der,
+                                key: RSAKey(secKey: key),
+                                password: cert.machineID,
+                                name: "NovaForge")
+        Diagnostics.logDevice(
+            "cert: exported .p12 (\(blob.count) bytes) for LiveContainer")
+        return (blob, cert.machineID)
     }
 }

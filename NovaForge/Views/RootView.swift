@@ -221,13 +221,34 @@ struct ProgressDock: View {
         Int((min(max(model.progress, 0), 1) * 100).rounded())
     }
 
-    /// Dot and bar follow the custom theme color, exactly
-    /// like the primary buttons; only failure is red.
+    /// While running, dot and bar follow the custom theme color
+    /// like the primary buttons. Done is the same mint green as
+    /// the header Phone/Apple dots; failure is red.
     private var dotColor: Color {
         switch model.status {
         case .idle: return .secondary
-        case .running, .done: return theme.buttonFill(for: scheme)
+        case .running: return theme.buttonFill(for: scheme)
+        case .done: return ThemeManager.mint
         case .failed: return .red
+        }
+    }
+
+    private var barGradient: LinearGradient {
+        switch model.status {
+        case .failed:
+            return LinearGradient(
+                colors: [Color.red, Color.red.opacity(0.7)],
+                startPoint: .leading, endPoint: .trailing)
+        case .done:
+            return LinearGradient(
+                colors: [ThemeManager.mint,
+                         ThemeManager.mint.opacity(0.7)],
+                startPoint: .leading, endPoint: .trailing)
+        case .idle, .running:
+            return LinearGradient(
+                colors: [theme.gradientStart(for: scheme),
+                         theme.goldColor(for: scheme)],
+                startPoint: .leading, endPoint: .trailing)
         }
     }
 
@@ -249,19 +270,7 @@ struct ProgressDock: View {
                     Capsule()
                         .fill(Color.primary.opacity(0.15))
                     Capsule()
-                        .fill(model.status == .failed
-                              ? LinearGradient(
-                                  colors: [Color.red,
-                                           Color.red.opacity(0.7)],
-                                  startPoint: .leading,
-                                  endPoint: .trailing)
-                              : LinearGradient(
-                                  colors: [theme.gradientStart(
-                                               for: scheme),
-                                           theme.goldColor(
-                                               for: scheme)],
-                                  startPoint: .leading,
-                                  endPoint: .trailing))
+                        .fill(barGradient)
                         .frame(width: geo.size.width
                                * min(max(model.progress, 0), 1))
                 }

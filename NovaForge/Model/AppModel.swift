@@ -13,6 +13,11 @@ final class AppModel: ObservableObject {
     @Published var log: [LogLine] = []
     @Published var apps: [InstalledApp] = []
     @Published var appIDs: [AppIDInfo] = []
+    /// True once App IDs have loaded at least once, so the tab
+    /// auto-loads them when signed in instead of showing a stale
+    /// "sign in first" text, without looping on a genuinely
+    /// empty list.
+    @Published var appIDsLoaded = false
     @Published var tunnelConnected = false
     @Published var deviceConnected = false
     /// True while the automatic phone link is trying to connect.
@@ -100,7 +105,7 @@ final class AppModel: ObservableObject {
     /// for timing lines in Diagnostics.
     private var linkWaitStart = Date()
 
-    private var signedIn: Bool {
+    var signedIn: Bool {
         if case .signedIn = apple.phase { return true }
         return false
     }
@@ -287,6 +292,7 @@ final class AppModel: ObservableObject {
                     iconData: appIDIcon(name: a.name,
                                         ident: a.identifier))
             }
+            appIDsLoaded = true
             append(.ok, "\(ids.count) App ID(s)" + (team.free ? " of \(Portal.freeAppIDs) allowed" : ""))
         }
     }
@@ -355,8 +361,111 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Auto-load App IDs when the tab is seen while signed in.
+    func loadAppIDsIfNeeded() {
+        guard signedIn, !appIDsLoaded, !busy else { return }
+        loadAppIDs()
+    }
+
     func jit(_ a: InstalledApp) {
-        run("Enabling JIT") { [self] in try engine.enableJIT(ident: a.ident) }
+        run("Enabling JIT for \(a.name)") { [self] in
+            try await engine.enableJIT(app: a, record: pairing.record,
+                                        log: sink, progress: prog)
+        }
+    }
+
+    // MARK: - LiveContainer / certificate export
+
+    /// One tap sends the certificate straight into LiveContainer:
+    /// livecontainer://certificate?cert=<base64 p12>&password=<id>,
+    /// the URL SideStore/AltStore send it. No file, no password
+    /// typing. Honest message when LiveContainer does not open.
+    func addToLiveContainer() {
+        run("Sending certificate to LiveContainer") { [self] in
+            let exported = try await engine.exportCertificate(apple: apple)
+            certificatesFull = false
+            showRevokePrompt = false
+            var components = URLComponents()
+            components.scheme = "livecontainer"
+            components.host = "certificate"
+            components.queryItems = [
+                URLQueryItem(name: "cert",
+                             value: exported.p12.base64EncodedString()),
+                URLQueryItem(name: "password",
+                             value: exported.password),
+            ]
+            guard let url = components.url else {
+                throw EngineError.message(
+                    "Could not build the LiveContainer link.")
+            }
+            let opened = await withCheckedContinuation { continuation in
+                UIApplication.shared.open(url, options: [:]) { ok in
+                    continuation.resume(returning: ok)
+                }
+            }
+            if opened {
+                append(.ok, "Certificate sent. LiveContainer opens "
+                    + "and imports it.")
+            } else {
+                throw EngineError.message(
+                    "LiveContainer did not open. Check that "
+                    + "LiveContainer is installed, or use "
+                    + "\"Save .p12 to Files\" instead.")
+            }
+        }
+    }
+
+    /// Writes NovaForge-Certificate.p12 and offers it in the share
+    /// sheet (Save to Files). Password = the certificate's
+    /// machine id, shown in the log for manual import.
+    func saveP12ToFiles() {
+        run("Exporting certificate") { [self] in
+            let exported = try await engine.exportCertificate(apple: apple)
+            certificatesFull = false
+            showRevokePrompt = false
+            let file = NovaForgePaths.exports
+                .appendingPathComponent("NovaForge-Certificate.p12")
+            try exported.p12.write(to: file, options: [.atomic])
+            append(.ok, "Certificate saved as "
+                + "NovaForge-Certificate.p12. Password: "
+                + exported.password)
+            append(.info, "In LiveContainer: Settings > Import "
+                + "Certificate, then pick that file.")
+            shareFile(file)
+        }
+    }
+
+    /// Offers the saved pairing.plist in the share sheet.
+    func savePairingToFiles() {
+        guard let file = pairing.pairingFile else {
+            status = .failed
+            message = "No pairing file yet. Pair this iPhone first "
+                + "(step 1)."
+            append(.bad, message)
+            return
+        }
+        shareFile(file)
+    }
+
+    /// Presents the system share sheet for a file (Save to Files
+    /// lives there), like the Python share-to-Files step.
+    private func shareFile(_ file: URL) {
+        let scenes = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap { $0.windows }
+            .first { $0.isKeyWindow }
+        guard let root = window?.rootViewController else { return }
+        var top = root
+        while let presented = top.presentedViewController {
+            top = presented
+        }
+        let sheet = UIActivityViewController(
+            activityItems: [file], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = top.view
+        sheet.popoverPresentationController?.sourceRect =
+            CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY,
+                   width: 1, height: 1)
+        top.present(sheet, animated: true)
     }
 
     // MARK: - App icon cache
