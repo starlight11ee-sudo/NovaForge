@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Account page like the Python UI: numbered steps 1 Pair,
 /// 2 Apple ID, 3 Phone link, then appearance (System /
@@ -7,6 +8,8 @@ import SwiftUI
 struct AccountView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
+    @State private var copiedPassword = false
     @State private var showLog = false
     @State private var showDiag = false
     /// The theme picker stays hidden behind its row until asked
@@ -62,6 +65,54 @@ struct AccountView: View {
                     }
                     .buttonStyle(GhostButtonStyle())
                     .disabled(model.busy)
+                    if let password = model.p12Password {
+                        Divider()
+                        HStack(spacing: 12) {
+                            Text("File")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text("NovaForge-Certificate.p12")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        Divider()
+                        HStack(spacing: 12) {
+                            Text("Password")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text(password)
+                                .font(.system(size: 14,
+                                              weight: .semibold,
+                                              design: .monospaced))
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.trailing)
+                                .textSelection(.enabled)
+                            Button(copiedPassword ? "Copied" : "Copy") {
+                                UIPasteboard.general.string = password
+                                copiedPassword = true
+                                Task {
+                                    try? await Task.sleep(
+                                        nanoseconds: 1_600_000_000)
+                                    copiedPassword = false
+                                }
+                            }
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(theme.inkColor(for: scheme))
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 9)
+                            .background(
+                                LinearGradient(
+                                    colors: [theme.gradientStart(for: scheme),
+                                             theme.gradientEnd(for: scheme)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing),
+                                in: Capsule())
+                            .contentShape(Capsule())
+                        }
+                    }
                 }
             }
 

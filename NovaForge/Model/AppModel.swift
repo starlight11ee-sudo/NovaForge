@@ -29,6 +29,11 @@ final class AppModel: ObservableObject {
     /// Drives the automatic revoke prompt in RootView. It appears
     /// by itself on code 7460; there is no revoke button in the UI.
     @Published var showRevokePrompt = false
+    /// Password of the last exported .p12 (the certificate's
+    /// machine id), shown in the LiveContainer card with a
+    /// Copy button like the Python UI. Set after a successful
+    /// Save .p12 or Add to LiveContainer export.
+    @Published var p12Password: String?
     let pairing = PairingService()
     let apple = AppleLoginService()
     let engine = DeviceEngine()
@@ -385,6 +390,7 @@ final class AppModel: ObservableObject {
             let exported = try await engine.exportCertificate(apple: apple)
             certificatesFull = false
             showRevokePrompt = false
+            p12Password = exported.password
             var components = URLComponents()
             components.scheme = "livecontainer"
             components.host = "certificate"
@@ -426,6 +432,7 @@ final class AppModel: ObservableObject {
             let file = NovaForgePaths.exports
                 .appendingPathComponent("NovaForge-Certificate.p12")
             try exported.p12.write(to: file, options: [.atomic])
+            p12Password = exported.password
             append(.ok, "Certificate saved as "
                 + "NovaForge-Certificate.p12. Password: "
                 + exported.password)
