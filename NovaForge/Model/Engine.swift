@@ -39,3 +39,14 @@ enum EngineError: LocalizedError {
         }
     }
 }
+
+/// Human-readable error text. Several ported error types are only
+/// CustomStringConvertible, so localizedDescription would hide the
+/// real message behind a generic "operation couldn't be completed".
+func errorText(_ error: Error) -> String {
+    if let localized = error as? LocalizedError,
+       let text = localized.errorDescription, !text.isEmpty {
+        return text
+    }
+    return String(describing: error)
+}

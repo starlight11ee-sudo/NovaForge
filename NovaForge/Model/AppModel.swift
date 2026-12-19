@@ -46,9 +46,10 @@ final class AppModel: ObservableObject {
         Task {
             do { try await work(); status = .done; message = "Done"; progress = 1 }
             catch {
-                status = .failed; message = error.localizedDescription
-                append(.bad, "Error: \(error.localizedDescription)")
-                if error.localizedDescription.contains("7460") {
+                let text = errorText(error)
+                status = .failed; message = text
+                append(.bad, "Error: \(text)")
+                if text.contains("7460") {
                     certificatesFull = true
                 }
             }
@@ -148,6 +149,9 @@ final class AppModel: ObservableObject {
             try await engine.signAndInstall(
                 ipa: ipa, options: o, apple: apple,
                 record: pairing.record, log: sink, progress: prog)
+            // Signing worked, so the certificate in use is
+            // NovaForge's own: no revoke option from here on.
+            certificatesFull = false
         }
     }
 

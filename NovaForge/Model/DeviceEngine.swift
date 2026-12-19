@@ -196,7 +196,7 @@ final class DeviceEngine {
         } catch {
             throw EngineError.message(
                 "Could not create App ID \(wanted): "
-                + "\(error.localizedDescription)\n"
+                + "\(errorText(error))\n"
                 + "Free teams hold \(Portal.freeAppIDs) App IDs. "
                 + "Delete an old App ID (App IDs tab) and try again.")
         }
@@ -218,7 +218,7 @@ final class DeviceEngine {
                     throw EngineError.message(
                         "Could not create App ID \(childID) for the "
                         + "extension \(bundle.name): "
-                        + "\(error.localizedDescription)\n"
+                        + "\(errorText(error))\n"
                         + "Turn on \"Remove app extensions\" to sign "
                         + "without extensions, or free an App ID slot.")
                 }
@@ -233,7 +233,7 @@ final class DeviceEngine {
                 log(.ok, "Increased Memory Limit enabled")
             } catch {
                 log(.warn, "Increased memory not enabled: "
-                    + error.localizedDescription)
+                    + errorText(error))
             }
         }
 
@@ -241,8 +241,30 @@ final class DeviceEngine {
         var assignments: [String: BundleAssignment] = [:]
         for bundle in bundles {
             guard let appID = assigned[bundle.bundleID] else { continue }
-            let profile = try await portal.profile(team: team.id,
+            var profile = try await portal.profile(team: team.id,
                                                    app: appID)
+            // A profile issued before NovaForge's certificate existed
+            // (or before this device was registered) does not list
+            // them, and iOS then refuses the install. Re-download a
+            // few times so Apple can catch up instead of signing
+            // with a stale profile.
+            for attempt in 1...3
+            where !Self.profileReady(profile, certDER: cert.der,
+                                      udid: udid) {
+                log(.warn, "Provisioning profile is stale "
+                    + "(attempt \(attempt)); downloading it again")
+                try await Task.sleep(nanoseconds: 2_000_000_000)
+                profile = try await portal.profile(team: team.id,
+                                                   app: appID)
+            }
+            guard Self.profileReady(profile, certDER: cert.der,
+                                    udid: udid) else {
+                throw EngineError.message(
+                    "Apple's provisioning profile for "
+                    + "\(appID.identifier) does not include "
+                    + "NovaForge's certificate or this device yet. "
+                    + "Wait a minute and sign again.")
+            }
             var entitlements = (try? IPASigner.profileEntitlements(
                 profile)) ?? [:]
             entitlements["application-identifier"] =
@@ -303,13 +325,40 @@ final class DeviceEngine {
             throw EngineError.message(
                 "Signed IPA is saved as \(output.lastPathComponent) "
                 + "but installing failed: "
-                + error.localizedDescription)
+                + errorText(error))
         }
         if !options.keep {
             try? FileManager.default.removeItem(at: output)
         }
         progress(1, "Installed")
         log(.ok, "[ok] \(main.name) installed (App ID \(mainNew))")
+    }
+
+    /// True when the profile lists this signing certificate and
+    /// this device (an empty device list means all devices).
+    private static func profileReady(_ profile: Data, certDER: Data,
+                                     udid: String) -> Bool {
+        guard let plist = try? IPASigner.profilePlist(profile)
+        else { return false }
+        let certs = (plist["DeveloperCertificates"] as? [Any]) ?? []
+        let hasCert = certs.contains { entry in
+            if let data = entry as? Data { return data == certDER }
+            if let data = entry as? NSData {
+                return (data as Data) == certDER
+            }
+            return false
+        }
+        guard hasCert else { return false }
+        let devices = (plist["ProvisionedDevices"] as? [Any]) ?? []
+        if devices.isEmpty { return true }
+        func norm(_ value: String) -> String {
+            value.replacingOccurrences(of: "-", with: "")
+                .lowercased()
+        }
+        return devices.contains { entry in
+            guard let text = entry as? String else { return false }
+            return norm(text) == norm(udid)
+        }
     }
 
     private func runBlocking(
@@ -444,9 +493,9 @@ final class DeviceEngine {
                     log(.ok, "Refreshed \(identifier)")
                 } catch {
                     failures.append("\(identifier): "
-                        + error.localizedDescription)
+                        + errorText(error))
                     log(.bad, "Refresh failed \(identifier): "
-                        + error.localizedDescription)
+                        + errorText(error))
                 }
             }
         }
@@ -490,7 +539,7 @@ final class DeviceEngine {
                 return fresh
             }
         } catch {
-            log(.warn, "App ID update: \(error.localizedDescription)")
+            log(.warn, "App ID update: \(errorText(error))")
         }
         try await portal.deleteAppId(team: team, app: app)
         let created = try await portal.addAppId(

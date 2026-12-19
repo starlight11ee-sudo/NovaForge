@@ -8,7 +8,12 @@ struct AppIDsView: View {
                 .buttonStyle(PrimaryButtonStyle()).disabled(model.busy)
             Button("Prepare signing certificate") { model.prepareCertificate() }
                 .buttonStyle(GhostButtonStyle()).disabled(model.busy)
-            CertificateRevokeButton()
+            // Revoke is only offered when another tool's certificate
+            // is blocking NovaForge (Apple code 7460). When the
+            // certificate is NovaForge's own, it never appears.
+            if model.certificatesFull {
+                CertificateRevokeButton()
+            }
             if model.appIDs.isEmpty {
                 Card { Text("Sign in first, then load your App IDs.").font(.footnote).foregroundStyle(.secondary) }
             } else {

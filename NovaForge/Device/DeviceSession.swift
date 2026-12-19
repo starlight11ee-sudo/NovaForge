@@ -30,7 +30,7 @@ import Foundation
 /// are not ported. misagent profile removal is not in the original
 /// services, so there is no removeProfile here.
 /// NOTE: not compiled/tested yet; ported line by line from the Python.
-public struct DeviceSessionError: Error, CustomStringConvertible {
+public struct DeviceSessionError: Error, CustomStringConvertible, LocalizedError {
     public enum Kind {
         case notPaired
         case noRoute
@@ -43,6 +43,7 @@ public struct DeviceSessionError: Error, CustomStringConvertible {
         self.kind = kind
     }
     public var description: String { message }
+    public var errorDescription: String? { message }
 }
 
 public struct InstalledAppInfo: Identifiable {
@@ -338,10 +339,17 @@ public final class DeviceSession {
             let reply = try service.recv(timeout: 300)
             if let failure = reply["Error"] {
                 let description = Plist.string(reply, "ErrorDescription")
+                let detail = Plist.string(reply, "ErrorDetail")
+                NovaLog.log("install: device error \(failure) "
+                            + "\(description) \(detail)")
                 throw DeviceSessionError(
-                    "install failed: \(failure) \(description)")
+                    "install failed: \(failure)"
+                    + (description.isEmpty ? "" : " — \(description)")
+                    + (detail.isEmpty ? "" : " (\(detail))"))
             }
             let status = Plist.string(reply, "Status")
+            NovaLog.log("install: \(status) "
+                        + "\(Plist.int(reply, "PercentComplete") ?? 0)%")
             if status == "Complete" {
                 progress("Complete 100%")
                 return
