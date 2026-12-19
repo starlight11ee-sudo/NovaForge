@@ -10,6 +10,8 @@ import UIKit
 struct ThemedBackground: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion)
+    private var reduceMotion
 
     private var baseColor: Color {
         if theme.isNormal {
@@ -28,11 +30,51 @@ struct ThemedBackground: View {
         return Color.white
     }
 
+    /// Effects run only with a theme (never in the Normal
+    /// look) and only while the Account toggle is on.
+    private var effectsActive: Bool {
+        theme.effectsEnabled && !theme.isNormal
+    }
+
     var body: some View {
+        Group {
+            if effectsActive && !reduceMotion {
+                // One 30fps clock drives the artwork breathe
+                // and the effects Canvas together.
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) {
+                    timeline in
+                    background(
+                        time: timeline.date
+                            .timeIntervalSinceReferenceDate)
+                }
+            } else if effectsActive {
+                // Reduce Motion: one frozen frame, like the
+                // Python prefers-reduced-motion rule.
+                background(time: 17)
+            } else {
+                background(time: nil)
+            }
+        }
+        .ignoresSafeArea()
+        .animation(.easeInOut(duration: 0.3), value: scheme)
+        .animation(.easeInOut(duration: 0.3), value: theme.themeID)
+    }
+
+    /// Artwork breathe like the Python UI: scale 1 -> 1.07
+    /// and a slight rise over 24s, then back (48s cycle).
+    private func breathe(_ time: Double?) -> Double {
+        guard let time else { return 0 }
+        let phase = time / 48 - floor(time / 48)
+        return 0.5 - 0.5 * cos(2 * Double.pi * phase)
+    }
+
+    @ViewBuilder
+    private func background(time: Double?) -> some View {
         ZStack {
             baseColor
             if let img = theme.backgroundImage {
                 GeometryReader { g in
+                    let b = breathe(time)
                     Image(uiImage: img).resizable().scaledToFill()
                         .frame(width: g.size.width,
                                height: g.size.height,
@@ -40,6 +82,9 @@ struct ThemedBackground: View {
                         .clipped()
                         .saturation(scheme == .dark ? 1.0 : 0.92)
                         .opacity(scheme == .dark ? 0.85 : 0.68)
+                        .scaleEffect(1 + 0.07 * b)
+                        .offset(y: -0.015 * g.size.height * b)
+                        .allowsHitTesting(false)
                 }
             }
             if !theme.isNormal {
@@ -50,11 +95,14 @@ struct ThemedBackground: View {
                         : [.white.opacity(0.16), .white.opacity(0.26),
                            .white.opacity(0.48)],
                     startPoint: .top, endPoint: .bottom)
+                    .allowsHitTesting(false)
+            }
+            if let time, let palette = theme.palette {
+                ThemeEffectsView(palette: palette,
+                                 time: time,
+                                 scheme: scheme)
             }
         }
-        .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.3), value: scheme)
-        .animation(.easeInOut(duration: 0.3), value: theme.themeID)
     }
 }
 

@@ -173,6 +173,13 @@ struct AccountView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
+                    Toggle("Effects", isOn: $theme.effectsEnabled)
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                    Text("Animated background for each theme, like the Python UI: embers, rain, aurora and more. Off: still artwork. The Normal look has no effects.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
                     ColorPicker(
                         "Custom color",
                         selection: Binding(

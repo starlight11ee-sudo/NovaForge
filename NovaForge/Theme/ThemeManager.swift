@@ -52,6 +52,15 @@ final class ThemeManager: ObservableObject {
                                       forKey: "novaforge.transparent")
         }
     }
+    /// Animated theme background effects (embers, rain,
+    /// aurora...), like the Python UI. On by default; the
+    /// Normal look never shows them.
+    @Published var effectsEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(effectsEnabled,
+                                      forKey: "novaforge.effects")
+        }
+    }
     @Published var appearance: AppearanceMode {
         didSet {
             UserDefaults.standard.set(appearance.rawValue,
@@ -113,6 +122,9 @@ final class ThemeManager: ObservableObject {
                    || Palette.all.contains { $0.id == savedTheme })
             ? savedTheme : "nebula"
         transparent = d.bool(forKey: "novaforge.transparent")
+        effectsEnabled = d.object(forKey: "novaforge.effects") == nil
+            ? true
+            : d.bool(forKey: "novaforge.effects")
         appearance = AppearanceMode(
             rawValue: d.string(forKey: "novaforge.appearance") ?? "")
             ?? .automatic
