@@ -142,6 +142,8 @@ struct AccountView: View {
                 }
             }
 
+            AppIconCard()
+
             Button("Activity log (\(model.log.count))") { showLog = true }
                 .buttonStyle(GhostButtonStyle())
             Button("Diagnostics (crash, pairing & device log)") {
@@ -454,5 +456,129 @@ struct NormalChip: View {
                                            style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// App icon picker: eight bundled designs. Anvil is the
+/// primary icon; the other seven are alternate icons
+/// declared in Info.plist (CFBundleAlternateIcons) with
+/// loose PNGs in the bundle. Tapping one asks iOS to
+/// switch; iOS shows its own confirmation prompt.
+struct AppIconCard: View {
+    @EnvironmentObject var theme: ThemeManager
+    @State private var current: String? =
+        UIApplication.shared.alternateIconName
+    @State private var errorText: String?
+
+    private struct Choice: Identifiable {
+        let name: String
+        /// Alternate icon name; nil is the primary icon.
+        let alternate: String?
+        var id: String { alternate ?? "primary" }
+        var imageName: String { alternate ?? "AppIcon" }
+    }
+
+    private let choices: [Choice] = [
+        Choice(name: "Anvil", alternate: nil),
+        Choice(name: "Orbit", alternate: "AppIcon-Orbit"),
+        Choice(name: "Nova", alternate: "AppIcon-Nova"),
+        Choice(name: "Hammer", alternate: "AppIcon-Hammer"),
+        Choice(name: "Emerald", alternate: "AppIcon-Emerald"),
+        Choice(name: "Crimson", alternate: "AppIcon-Crimson"),
+        Choice(name: "Saturn", alternate: "AppIcon-Saturn"),
+        Choice(name: "Glacier", alternate: "AppIcon-Glacier"),
+    ]
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("App Icon")
+                    .font(.system(size: 19, weight: .semibold,
+                                  design: .serif))
+                    .foregroundStyle(.primary)
+                Text("Tap a design to use it on your Home Screen.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(.flexible(), spacing: 10),
+                        count: 4),
+                    spacing: 14
+                ) {
+                    ForEach(choices) { choice in
+                        Button {
+                            select(choice)
+                        } label: {
+                            VStack(spacing: 6) {
+                                preview(choice)
+                                Text(choice.name)
+                                    .font(.caption2.weight(
+                                        current == choice.alternate
+                                            ? .bold : .regular))
+                                    .foregroundStyle(
+                                        current == choice.alternate
+                                            ? theme.accentColor
+                                            : .secondary)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                if let errorText {
+                    Text(errorText)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func preview(_ choice: Choice) -> some View {
+        let selected = current == choice.alternate
+        Group {
+            if let image = UIImage(named: choice.imageName) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                theme.accentColor.opacity(0.25)
+            }
+        }
+        .frame(width: 62, height: 62)
+        .clipShape(RoundedRectangle(cornerRadius: 14,
+                                    style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(selected ? theme.accentColor
+                                       : Color.primary.opacity(0.12),
+                              lineWidth: selected ? 3 : 1))
+        .allowsHitTesting(false)
+    }
+
+    private func select(_ choice: Choice) {
+        guard current != choice.alternate else { return }
+        guard UIApplication.shared.supportsAlternateIcons else {
+            errorText = "This device does not support "
+                + "changing the app icon."
+            return
+        }
+        errorText = nil
+        UIApplication.shared.setAlternateIconName(
+            choice.alternate) { error in
+            DispatchQueue.main.async {
+                if let error {
+                    errorText = "Could not change the icon: "
+                        + error.localizedDescription
+                    current =
+                        UIApplication.shared.alternateIconName
+                } else {
+                    current = choice.alternate
+                }
+            }
+        }
     }
 }
