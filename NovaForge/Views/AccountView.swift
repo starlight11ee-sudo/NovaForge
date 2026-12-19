@@ -93,72 +93,84 @@ struct AccountView: View {
 
 /// Automatic / Light / Dark selector: a frosted glass
 /// track with a sliding glass lens pill on the chosen
-/// mode, like the bottom tab bar. Taps set the appearance
-/// directly, so the switch is instant and obvious.
+/// mode, like the bottom tab bar. The lens is a plain
+/// offset view behind the segments (never hit-testable),
+/// and every segment is a full-size tap target, so a tap
+/// anywhere on Automatic / Light / Dark registers.
 struct AppearanceSelector: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
-    @Namespace private var pill
+
+    private var selectedIndex: Int {
+        AppearanceMode.allCases.firstIndex(of: theme.appearance) ?? 0
+    }
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(AppearanceMode.allCases) { mode in
-                Button {
-                    withAnimation(.spring(response: 0.42,
-                                          dampingFraction: 0.80)) {
-                        theme.appearance = mode
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: mode.icon)
-                            .font(.system(size: 14,
-                                          weight: .semibold))
-                        Text(mode.title)
-                            .font(.subheadline.weight(
+        GeometryReader { geo in
+            let segment = geo.size.width / 3
+            ZStack(alignment: .topLeading) {
+                // Track
+                GlassSurface(shape: Capsule())
+                    .frame(height: 50)
+                    .allowsHitTesting(false)
+                // Sliding lens, centred on the track.
+                lens
+                    .frame(width: segment - 8, height: 42)
+                    .offset(x: segment * CGFloat(selectedIndex) + 4,
+                            y: 4)
+                    .allowsHitTesting(false)
+                HStack(spacing: 0) {
+                    ForEach(AppearanceMode.allCases) { mode in
+                        Button {
+                            withAnimation(.spring(response: 0.42,
+                                                  dampingFraction: 0.80)) {
+                                theme.setAppearance(mode)
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: mode.icon)
+                                    .font(.system(size: 14,
+                                                  weight: .semibold))
+                                Text(mode.title)
+                                    .font(.subheadline.weight(
+                                        theme.appearance == mode
+                                        ? .bold : .semibold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(
                                 theme.appearance == mode
-                                ? .bold : .semibold))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(theme.appearance == mode
-                                     ? theme.accent(for: scheme)
-                                     : Color.primary.opacity(0.55))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 42)
-                    .background {
-                        if theme.appearance == mode {
-                            Capsule()
-                                .fill(.ultraThinMaterial)
-                                .overlay(Capsule().fill(
-                                    scheme == .dark
-                                    ? Color.white.opacity(0.18)
-                                    : Color.white.opacity(0.55)))
-                                .overlay(Capsule().fill(
-                                    theme.accentColor(for: scheme)
-                                        .opacity(0.12)))
-                                .overlay(Capsule().strokeBorder(
-                                    LinearGradient(
-                                        colors: [
-                                            Color.white.opacity(
-                                                scheme == .dark
-                                                ? 0.60 : 0.95),
-                                            theme.accentColor(
-                                                for: scheme)
-                                                .opacity(0.45),
-                                            Color.white.opacity(0.25)],
-                                        startPoint: .top,
-                                        endPoint: .bottom),
-                                    lineWidth: 1.2))
-                                .matchedGeometryEffect(
-                                    id: "appearance-pill", in: pill)
+                                ? theme.accent(for: scheme)
+                                : Color.primary.opacity(0.55))
+                            .frame(width: segment, height: 50)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
-                    .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
             }
         }
-        .padding(4)
-        .background { GlassSurface(shape: Capsule()) }
+        .frame(height: 50)
+    }
+
+    private var lens: some View {
+        Capsule()
+            .fill(.ultraThinMaterial)
+            .overlay(Capsule().fill(
+                scheme == .dark
+                ? Color.white.opacity(0.18)
+                : Color.white.opacity(0.55)))
+            .overlay(Capsule().fill(
+                theme.accentColor(for: scheme).opacity(0.12)))
+            .overlay(Capsule().strokeBorder(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(
+                            scheme == .dark ? 0.60 : 0.95),
+                        theme.accentColor(for: scheme)
+                            .opacity(0.45),
+                        Color.white.opacity(0.25)],
+                    startPoint: .top, endPoint: .bottom),
+                lineWidth: 1.2))
     }
 }
 

@@ -131,94 +131,105 @@ private extension RootView {
 /// lens slides between tabs with a spring. Frosted in
 /// every mode — never fully clear — and the lens itself
 /// carries no shadow.
+///
+/// Geometry is explicit so the lens is always centred on
+/// the bar: container 76 tall, bar 62 tall centred in it,
+/// lens 76 tall — a symmetric 7pt overlap top and bottom,
+/// like the Muse app bar. (The old matchedGeometry lens
+/// inside the button background rendered raised above the
+/// bar centre.)
 struct LiquidGlassTabBar: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
     @Binding var selection: RootTab
-    @Namespace private var pill
+
+    private var selectedIndex: Int {
+        RootTab.allCases.firstIndex(of: selection) ?? 0
+    }
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(RootTab.allCases) { item in
-                Button {
-                    withAnimation(.spring(response: 0.42,
-                                          dampingFraction: 0.80)) {
-                        selection = item
-                    }
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: item.icon)
-                            .font(.system(
-                                size: selection == item ? 21 : 19,
-                                weight: .semibold))
-                        Text(item.title)
-                            .font(.caption2.weight(
+        GeometryReader { geo in
+            let segment = (geo.size.width - 12) / 5
+            ZStack(alignment: .topLeading) {
+                // Bar, centred vertically in the 76pt container.
+                GlassSurface(shape: Capsule())
+                    .frame(height: 62)
+                    .offset(y: 7)
+                    .shadow(color: .black.opacity(
+                                scheme == .dark ? 0.45 : 0.18),
+                            radius: 18, y: 8)
+                    .allowsHitTesting(false)
+                // Lens: full container height, so it overlaps
+                // the bar by 7pt above and 7pt below.
+                lens
+                    .frame(width: segment, height: 76)
+                    .offset(x: 6 + segment * CGFloat(selectedIndex))
+                    .allowsHitTesting(false)
+                HStack(spacing: 0) {
+                    ForEach(RootTab.allCases) { item in
+                        Button {
+                            withAnimation(.spring(response: 0.42,
+                                                  dampingFraction: 0.80)) {
+                                selection = item
+                            }
+                        } label: {
+                            VStack(spacing: 3) {
+                                Image(systemName: item.icon)
+                                    .font(.system(
+                                        size: selection == item
+                                        ? 21 : 19,
+                                        weight: .semibold))
+                                Text(item.title)
+                                    .font(.caption2.weight(
+                                        selection == item
+                                        ? .bold : .semibold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(
                                 selection == item
-                                ? .bold : .semibold))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(selection == item
-                                     ? theme.accent(for: scheme)
-                                     : Color.primary.opacity(0.55))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .background {
-                        if selection == item {
-                            // Glass lens: taller than the bar,
-                            // overlapping its top and bottom
-                            // edges, frosted fill, bright rim,
-                            // inner top highlight, no shadow.
-                            Capsule()
-                                .fill(.ultraThinMaterial)
-                                .overlay(Capsule().fill(
-                                    scheme == .dark
-                                    ? Color.white.opacity(0.16)
-                                    : Color.white.opacity(0.38)))
-                                .overlay(Capsule().fill(
-                                    theme.accentColor(for: scheme)
-                                        .opacity(0.10)))
-                                .overlay(Capsule().strokeBorder(
-                                    LinearGradient(
-                                        colors: [
-                                            Color.white.opacity(
-                                                scheme == .dark
-                                                ? 0.65 : 0.95),
-                                            theme.accentColor(
-                                                for: scheme)
-                                                .opacity(0.45),
-                                            Color.white.opacity(0.25)],
-                                        startPoint: .top,
-                                        endPoint: .bottom),
-                                    lineWidth: 1.2))
-                                .overlay(
-                                    Capsule()
-                                        .strokeBorder(
-                                            Color.white.opacity(
-                                                scheme == .dark
-                                                ? 0.28 : 0.55),
-                                            lineWidth: 1)
-                                        .padding(2.5)
-                                        .mask(
-                                            LinearGradient(
-                                                colors: [.white,
-                                                         .clear],
-                                                startPoint: .top,
-                                                endPoint: .center)))
-                                .frame(height: 76)
-                                .matchedGeometryEffect(id: "tab-pill",
-                                                       in: pill)
+                                ? theme.accent(for: scheme)
+                                : Color.primary.opacity(0.55))
+                            .frame(width: segment, height: 76)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
-                    .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 6)
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
-        .background { GlassSurface(shape: Capsule()) }
-        .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.18),
-                radius: 18, y: 8)
+        .frame(height: 76)
+    }
+
+    private var lens: some View {
+        Capsule()
+            .fill(.ultraThinMaterial)
+            .overlay(Capsule().fill(
+                scheme == .dark
+                ? Color.white.opacity(0.16)
+                : Color.white.opacity(0.38)))
+            .overlay(Capsule().fill(
+                theme.accentColor(for: scheme).opacity(0.10)))
+            .overlay(Capsule().strokeBorder(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(
+                            scheme == .dark ? 0.65 : 0.95),
+                        theme.accentColor(for: scheme)
+                            .opacity(0.45),
+                        Color.white.opacity(0.25)],
+                    startPoint: .top, endPoint: .bottom),
+                lineWidth: 1.2))
+            .overlay(
+                Capsule()
+                    .strokeBorder(
+                        Color.white.opacity(
+                            scheme == .dark ? 0.28 : 0.55),
+                        lineWidth: 1)
+                    .padding(2.5)
+                    .mask(LinearGradient(
+                        colors: [.white, .clear],
+                        startPoint: .top, endPoint: .center)))
     }
 }
 

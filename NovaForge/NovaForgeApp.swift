@@ -13,10 +13,14 @@ struct NovaForgeApp: App {
 
     var body: some Scene {
         WindowGroup {
+            // No preferredColorScheme here: it fought the
+            // window override + RootView's environment pin and
+            // the on-screen scheme never followed the selector.
+            // ThemeManager.applyAppearance (window override)
+            // plus the pin in RootView are the single mechanism.
             RootView()
                 .environmentObject(theme)
                 .environmentObject(model)
-                .preferredColorScheme(theme.appearance.preferredScheme)
                 .tint(theme.accent(for: theme.effectiveScheme))
         }
     }

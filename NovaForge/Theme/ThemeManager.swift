@@ -67,6 +67,14 @@ final class ThemeManager: ObservableObject {
     /// override switches the whole app (SwiftUI environment,
     /// materials, sheets, system controls) immediately, and
     /// Automatic hands control back to the system.
+    /// Single entry point for the selector tap: log it (so
+    /// Diagnostics proves the tap registered), then set the
+    /// value, which persists and applies via didSet.
+    func setAppearance(_ mode: AppearanceMode) {
+        Diagnostics.logDevice("appearance: \(mode.rawValue)")
+        appearance = mode
+    }
+
     func applyAppearance() {
         let style: UIUserInterfaceStyle
         switch appearance {
@@ -74,13 +82,17 @@ final class ThemeManager: ObservableObject {
         case .light: style = .light
         case .dark: style = .dark
         }
+        var windows = 0
         for scene in UIApplication.shared.connectedScenes {
             guard let windowScene = scene as? UIWindowScene
             else { continue }
             for window in windowScene.windows {
                 window.overrideUserInterfaceStyle = style
+                windows += 1
             }
         }
+        Diagnostics.logDevice(
+            "appearance applied: \(appearance.rawValue) windows=\(windows)")
     }
     /// True only while the user has picked their own color;
     /// it then overrides the theme accent everywhere.
