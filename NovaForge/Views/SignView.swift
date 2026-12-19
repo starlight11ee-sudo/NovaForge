@@ -123,11 +123,22 @@ struct SignView: View {
     }
 }
 
-/// iOS-style swipe-to-delete row: dragging left slides the row
-/// and reveals a round red trash button; a full swipe expands
-/// it into a red pill and deletes on release. Tap selects, or
-/// closes the row when it is open. Only horizontally-dominant
-/// drags move the row, so vertical page scrolling still works.
+/// iOS Contacts-style swipe-to-delete row, contained in its
+/// card: everything is clipped to the rounded card bounds, so
+/// the row never slides past the screen edge and the red
+/// delete button is never half-clipped. Dragging left slides
+/// the content inside the card and reveals a round red trash
+/// button with a margin; a full swipe expands it into a red
+/// pill (still inside the card) and deletes on release. Tap
+/// selects, or closes the row when it is open. Only
+/// horizontally-dominant drags move the row, so vertical
+/// page scrolling still works.
+///
+/// Geometry at 390pt screen / 16pt page padding: card width
+/// 358. Open offset -84 reveals 84pt; the 52pt circle sits
+/// with 16pt trailing margin (spans 290...342), fully inside.
+/// Full swipe clamps at -(358-16); the pill then spans
+/// 32...342, still inside the card.
 struct SwipeDeleteRow<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     let onTap: () -> Void
@@ -139,46 +150,75 @@ struct SwipeDeleteRow<Content: View>: View {
     @State private var axisLocked: Bool? = nil  // true = horizontal
     @State private var deleting = false
 
-    private let openWidth: CGFloat = 76
+    private let openWidth: CGFloat = 84
     private let deleteThreshold: CGFloat = 170
+    private let buttonSize: CGFloat = 52
+    private let buttonMargin: CGFloat = 16
+    private let corner: CGFloat = 22
+
+    /// Red shape width: a circle while the row is merely
+    /// open, growing leftwards into a pill on a full swipe.
+    /// Its right edge never moves (buttonMargin from the
+    /// card's right edge), so it cannot clip off-screen.
+    private func pillWidth(cardWidth: CGFloat) -> CGFloat {
+        let reveal = -offset
+        guard reveal > openWidth else { return buttonSize }
+        return min(cardWidth - 2 * buttonMargin,
+                   buttonSize + (reveal - openWidth))
+    }
 
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .trailing) {
-                // Red circle that grows into a pill on full swipe.
+                // Card interior behind the sliding content.
+                RoundedRectangle(cornerRadius: corner,
+                                 style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: corner,
+                                         style: .continuous)
+                            .fill(scheme == .dark
+                                  ? Color.black.opacity(0.38)
+                                  : Color.white.opacity(0.55)))
+
+                // Round red trash button / expanding pill,
+                // always fully inside the card.
                 if offset < -4 {
                     Capsule()
                         .fill(Color(red: 1.0, green: 0.23,
                                     blue: 0.19))
-                        .frame(width: max(52, min(geo.size.width,
-                                                  -offset)),
-                               height: 52)
+                        .frame(width: pillWidth(
+                                   cardWidth: geo.size.width),
+                               height: buttonSize)
                         .overlay(alignment: .trailing) {
-                            Button { deleteRow(width: geo.size.width) }
-                                label: {
-                                    Image(systemName: "trash")
-                                        .font(.system(size: 19,
-                                                      weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .frame(width: 52, height: 52)
-                                        .contentShape(Circle())
-                                }
-                                .buttonStyle(.plain)
+                            Button {
+                                deleteRow(width: geo.size.width)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 19,
+                                                  weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: buttonSize,
+                                           height: buttonSize)
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .padding(.trailing, 6)
+                        .padding(.trailing, buttonMargin)
                 }
+
                 content()
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity,
+                    .frame(width: geo.size.width, height: 64,
                            alignment: .leading)
                     .background {
-                        RoundedRectangle(cornerRadius: 22,
+                        RoundedRectangle(cornerRadius: corner,
                                          style: .continuous)
                             .fill(.ultraThinMaterial)
                             .overlay(
                                 RoundedRectangle(
-                                    cornerRadius: 22,
+                                    cornerRadius: corner,
                                     style: .continuous)
                                     .fill(scheme == .dark
                                           ? Color.black
@@ -186,17 +226,8 @@ struct SwipeDeleteRow<Content: View>: View {
                                           : Color.white
                                               .opacity(0.55)))
                     }
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 22,
-                                         style: .continuous)
-                            .strokeBorder(
-                                scheme == .dark
-                                ? Color.white.opacity(0.20)
-                                : Color.black.opacity(0.08),
-                                lineWidth: 1))
                     .offset(x: offset)
-                    .contentShape(RoundedRectangle(
-                        cornerRadius: 22, style: .continuous))
+                    .contentShape(Rectangle())
                     .onTapGesture {
                         if offset < -4 {
                             withAnimation(.spring(
@@ -222,8 +253,12 @@ struct SwipeDeleteRow<Content: View>: View {
                                       !deleting else { return }
                                 let proposed = dragStart
                                     + value.translation.width
+                                // Never past the card's left
+                                // edge minus a small sliver.
                                 offset = min(0, max(
-                                    -geo.size.width, proposed))
+                                    -(geo.size.width
+                                      - buttonMargin),
+                                    proposed))
                             }
                             .onEnded { value in
                                 let wasHorizontal =
@@ -250,6 +285,19 @@ struct SwipeDeleteRow<Content: View>: View {
                                 }
                             })
             }
+            // The card bounds are the hard limit: sliding
+            // content and the delete pill are clipped here,
+            // never reaching the screen edges.
+            .clipShape(RoundedRectangle(cornerRadius: corner,
+                                        style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: corner,
+                                 style: .continuous)
+                    .strokeBorder(
+                        scheme == .dark
+                        ? Color.white.opacity(0.20)
+                        : Color.black.opacity(0.08),
+                        lineWidth: 1))
         }
         .frame(height: 64)
     }
@@ -258,7 +306,7 @@ struct SwipeDeleteRow<Content: View>: View {
         guard !deleting else { return }
         deleting = true
         withAnimation(.easeIn(duration: 0.22)) {
-            offset = -width - 24
+            offset = -width
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
             onDelete()

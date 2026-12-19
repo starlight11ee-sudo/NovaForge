@@ -32,16 +32,19 @@ struct RootView: View {
     var body: some View {
         ZStack {
             ThemedBackground()
-            // TabView keeps every tab's state alive; its own bar is
-            // hidden and replaced by the floating glass bar below.
-            TabView(selection: $tab) {
-                AppsView().tag(RootTab.apps)
-                SignView().tag(RootTab.sign)
-                AppIDsView().tag(RootTab.ids)
-                JITView().tag(RootTab.jit)
-                AccountView().tag(RootTab.account)
+            // No system TabView: even with its bar hidden, iOS
+            // drew the tab-bar separator line at the scroll edge
+            // when scrolling down. All five pages stay alive in
+            // a ZStack (state and scroll position kept); only
+            // the selected one is visible and touchable.
+            ZStack {
+                page(.apps) { AppsView() }
+                page(.sign) { SignView() }
+                page(.ids) { AppIDsView() }
+                page(.jit) { JITView() }
+                page(.account) { AccountView() }
             }
-            .toolbar(.hidden, for: .tabBar)
+            .animation(.easeInOut(duration: 0.2), value: tab)
         }
         .overlay(alignment: .bottom) {
             VStack(spacing: 10) {
@@ -83,6 +86,23 @@ struct RootView: View {
     }
 }
 
+private extension RootView {
+    /// One tab page kept alive in the ZStack: hidden pages keep
+    /// their state but are invisible, untouchable and skipped
+    /// by VoiceOver.
+    @ViewBuilder
+    func page<Content: View>(
+        _ item: RootTab,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .opacity(tab == item ? 1 : 0)
+            .allowsHitTesting(tab == item)
+            .accessibilityHidden(tab != item)
+            .zIndex(tab == item ? 1 : 0)
+    }
+}
+
 /// Floating Liquid Glass style tab bar: a blurred glass capsule
 /// hovering above the bottom edge. The selected tab gets a
 /// light glass pill that slides between tabs (matched geometry
@@ -117,27 +137,26 @@ struct LiquidGlassTabBar: View {
                     .padding(.vertical, 8)
                     .background {
                         if selection == item {
+                            // Slightly darker glass so the
+                            // selected tab reads clearly, and
+                            // no shadow of its own.
                             Capsule()
                                 .fill(.ultraThinMaterial)
                                 .overlay(
                                     Capsule().fill(
                                         scheme == .dark
-                                        ? Color.white.opacity(0.16)
-                                        : Color.white.opacity(0.65)))
+                                        ? Color.white.opacity(0.22)
+                                        : Color.black.opacity(0.10)))
                                 .overlay(
                                     Capsule().fill(
                                         theme.accentColor
-                                            .opacity(0.14)))
+                                            .opacity(0.12)))
                                 .overlay(
                                     Capsule().strokeBorder(
-                                        Color.white.opacity(
-                                            scheme == .dark
-                                            ? 0.35 : 0.9),
+                                        scheme == .dark
+                                        ? Color.white.opacity(0.35)
+                                        : Color.black.opacity(0.08),
                                         lineWidth: 1))
-                                .shadow(color: .black.opacity(
-                                            scheme == .dark
-                                            ? 0.35 : 0.12),
-                                        radius: 8, y: 3)
                                 .matchedGeometryEffect(id: "tab-pill",
                                                        in: pill)
                         }
@@ -179,11 +198,12 @@ struct ProgressDock: View {
         Int((min(max(model.progress, 0), 1) * 100).rounded())
     }
 
+    /// Dot and bar follow the custom theme color, exactly
+    /// like the primary buttons; only failure is red.
     private var dotColor: Color {
         switch model.status {
         case .idle: return .secondary
-        case .running: return theme.accentColor
-        case .done: return ThemeManager.mint
+        case .running, .done: return theme.buttonFill(for: scheme)
         case .failed: return .red
         }
     }
@@ -202,8 +222,8 @@ struct ProgressDock: View {
                     .foregroundStyle(Color.primary.opacity(0.85))
             }
             ProgressView(value: min(max(model.progress, 0), 1))
-                .tint(model.status == .done ? ThemeManager.mint
-                      : theme.accentColor)
+                .tint(model.status == .failed ? Color.red
+                      : theme.buttonFill(for: scheme))
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background {
