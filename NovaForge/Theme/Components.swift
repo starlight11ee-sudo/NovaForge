@@ -184,8 +184,13 @@ struct AppHeader: View {
             Group {
                 if let img = theme.logoImage {
                     Image(uiImage: img).resizable().scaledToFill()
+                } else if let icon = theme.appIconImage {
+                    // Normal look: the selected app icon,
+                    // matching the Home Screen.
+                    Image(uiImage: icon).resizable().scaledToFill()
                 } else {
-                    // Normal look: neutral letter tile.
+                    // Fallback if the icon image is missing:
+                    // neutral letter tile.
                     ZStack {
                         LinearGradient(
                             colors: [theme.gradientStart(for: scheme),

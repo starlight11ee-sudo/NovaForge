@@ -167,8 +167,27 @@ final class ThemeManager: ObservableObject {
     var backgroundImage: UIImage? { palette?.bgImage }
 
     /// Circular header logo: the theme artwork, like the
-    /// Python UI logo per theme.
+    /// Python UI logo per theme. Nil in the Normal look,
+    /// where the header shows the selected app icon instead.
     var logoImage: UIImage? { palette?.bgImage }
+
+    /// Currently selected app icon (alternate icon name;
+    /// nil is the primary Anvil icon). Shared state so the
+    /// header logo in the Normal look updates the moment
+    /// the icon is switched in Account.
+    @Published var alternateIconName: String? =
+        UIApplication.shared.alternateIconName
+
+    /// Bundled image of the selected app icon.
+    var appIconImage: UIImage? {
+        UIImage(named: alternateIconName ?? "AppIcon")
+    }
+
+    /// Re-read the icon iOS actually has set.
+    func refreshAlternateIcon() {
+        alternateIconName =
+            UIApplication.shared.alternateIconName
+    }
 
     /// The scheme actually on screen (for the root tint, where
     /// no environment is available yet).

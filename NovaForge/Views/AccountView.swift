@@ -534,6 +534,10 @@ struct AppIconCard: View {
                 }
             }
         }
+        .onAppear {
+            current = UIApplication.shared.alternateIconName
+            theme.refreshAlternateIcon()
+        }
     }
 
     @ViewBuilder
@@ -575,8 +579,11 @@ struct AppIconCard: View {
                         + error.localizedDescription
                     current =
                         UIApplication.shared.alternateIconName
+                    theme.refreshAlternateIcon()
                 } else {
                     current = choice.alternate
+                    // Header logo (Normal look) follows at once.
+                    theme.alternateIconName = choice.alternate
                 }
             }
         }
