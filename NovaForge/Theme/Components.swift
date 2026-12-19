@@ -58,10 +58,13 @@ struct ThemedBackground: View {
     }
 }
 
-/// Glass surface shared by cards, ghost buttons, dock and
-/// tab bar. Solid: blurred material plus a tint fill.
-/// Transparent: almost clear fill only, so the theme
-/// artwork shows through like the Python UI glass.
+/// Frosted Liquid Glass surface shared by cards, ghost
+/// buttons, dock and tab bar. The material blur is always
+/// present: Transparent ON uses the thinner material with a
+/// lighter tint so the artwork glows through the frost,
+/// OFF is more solid. Never fully clear, so text on it is
+/// always readable. A bright rim and a top edge highlight
+/// give the glass its edge light.
 struct GlassSurface<S: InsettableShape>: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
@@ -69,13 +72,23 @@ struct GlassSurface<S: InsettableShape>: View {
 
     var body: some View {
         ZStack {
-            if !theme.transparent {
+            if theme.transparent {
                 shape.fill(.ultraThinMaterial)
+            } else {
+                shape.fill(.thinMaterial)
             }
             shape.fill(theme.surfaceFill(for: scheme))
+            shape.fill(theme.surfaceTint(for: scheme))
         }
         .overlay(shape.strokeBorder(
             theme.surfaceBorder(for: scheme), lineWidth: 1))
+        .overlay(shape.strokeBorder(
+            LinearGradient(
+                colors: [Color.white.opacity(
+                             scheme == .dark ? 0.35 : 0.65),
+                         Color.white.opacity(0.05)],
+                startPoint: .top, endPoint: .bottom),
+            lineWidth: 1))
     }
 }
 
@@ -250,8 +263,10 @@ struct StepHeader: View {
     }
 }
 
-/// Primary button: theme gradient (Python --a1 to --a2)
-/// with ink text; a custom color makes its own gradient.
+/// Primary button: clean solid theme accent (tight
+/// same-hue shading top to bottom, never a washed two-hue
+/// sweep) with luminance-chosen readable text, one
+/// consistent height and capsule radius everywhere.
 struct PrimaryButtonStyle: ButtonStyle {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
@@ -260,33 +275,52 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(theme.buttonText(for: scheme))
-            .padding(.vertical, 13).padding(.horizontal, 18)
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .background(
                 LinearGradient(
                     colors: [theme.gradientStart(for: scheme),
+                             theme.primaryFill(for: scheme),
                              theme.gradientEnd(for: scheme)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing)
+                    startPoint: .top, endPoint: .bottom)
                     .opacity(enabled ? 1 : 0.4),
                 in: Capsule())
             .overlay(Capsule().strokeBorder(
                 Color.white.opacity(0.35), lineWidth: 1))
+            .overlay(Capsule().fill(
+                Color.black.opacity(
+                    configuration.isPressed ? 0.12 : 0)))
+            .shadow(color: theme.primaryFill(for: scheme)
+                        .opacity(scheme == .dark ? 0.35 : 0.25),
+                    radius: 10, y: 5)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.15),
+                       value: configuration.isPressed)
     }
 }
 
+/// Secondary button: frosted glass with a visible rim,
+/// same height and radius as the primary button.
 struct GhostButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.primary)
-            .padding(.vertical, 13).padding(.horizontal, 18)
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .background { GlassSurface(shape: Capsule()) }
+            .overlay(Capsule().fill(
+                Color.primary.opacity(
+                    configuration.isPressed ? 0.08 : 0)))
+            .shadow(color: .black.opacity(
+                        scheme == .dark ? 0.30 : 0.10),
+                    radius: 8, y: 4)
             .opacity(enabled ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.15),
+                       value: configuration.isPressed)
     }
 }
 

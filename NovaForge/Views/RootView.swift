@@ -27,9 +27,24 @@ struct RootView: View {
     @EnvironmentObject var theme: ThemeManager
     @EnvironmentObject var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
+    /// The scheme arriving from the system / window. When
+    /// the user forces Light or Dark, the whole subtree is
+    /// pinned to it below, so every page, card, dock and
+    /// the tab bar switch instantly even if the window
+    /// override lags a frame.
+    @Environment(\.colorScheme) private var systemScheme
     @State private var tab: RootTab = .apps
 
+    private var resolvedScheme: ColorScheme {
+        theme.appearance.preferredScheme ?? systemScheme
+    }
+
     var body: some View {
+        content
+            .environment(\.colorScheme, resolvedScheme)
+    }
+
+    private var content: some View {
         ZStack {
             ThemedBackground()
             // No system TabView: even with its bar hidden, iOS
@@ -47,7 +62,7 @@ struct RootView: View {
             .animation(.easeInOut(duration: 0.2), value: tab)
         }
         .overlay(alignment: .bottom) {
-            VStack(spacing: 10) {
+            VStack(spacing: 18) {
                 if model.status != .idle {
                     ProgressDock()
                         .transition(.move(edge: .bottom)
@@ -56,13 +71,18 @@ struct RootView: View {
                 LiquidGlassTabBar(selection: $tab)
             }
             .padding(.horizontal, 14)
-            .padding(.bottom, 10)
+            .padding(.bottom, 12)
         }
         .animation(.easeInOut(duration: 0.25), value: model.status)
-        .onAppear { model.appLaunched() }
+        .onAppear {
+            theme.applyAppearance()
+            model.appLaunched()
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .active: model.appBecameActive()
+            case .active:
+                theme.applyAppearance()
+                model.appBecameActive()
             case .background: model.appWentBackground()
             default: break
             }
@@ -103,11 +123,14 @@ private extension RootView {
     }
 }
 
-/// Floating Liquid Glass style tab bar: a blurred glass capsule
-/// hovering above the bottom edge. The selected tab gets a
-/// light glass pill that slides between tabs (matched geometry
-/// + spring), icon and label in the accent color on the pill,
-/// the rest gray — like the current iOS tab bars.
+/// Floating Liquid Glass tab bar, like the current iOS
+/// bars: a frosted glass capsule hovering above the bottom
+/// edge, and the selected tab inside a larger clear glass
+/// lens pill that overlaps the bar top and bottom, with a
+/// bright rim and a slightly enlarged icon and label. The
+/// lens slides between tabs with a spring. Frosted in
+/// every mode — never fully clear — and the lens itself
+/// carries no shadow.
 struct LiquidGlassTabBar: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
@@ -118,48 +141,70 @@ struct LiquidGlassTabBar: View {
         HStack(spacing: 2) {
             ForEach(RootTab.allCases) { item in
                 Button {
-                    withAnimation(.spring(response: 0.38,
-                                          dampingFraction: 0.82)) {
+                    withAnimation(.spring(response: 0.42,
+                                          dampingFraction: 0.80)) {
                         selection = item
                     }
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: item.icon)
-                            .font(.system(size: 19, weight: .semibold))
+                            .font(.system(
+                                size: selection == item ? 21 : 19,
+                                weight: .semibold))
                         Text(item.title)
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption2.weight(
+                                selection == item
+                                ? .bold : .semibold))
                             .lineLimit(1)
                     }
                     .foregroundStyle(selection == item
                                      ? theme.accent(for: scheme)
                                      : Color.primary.opacity(0.55))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                    .frame(height: 52)
                     .background {
                         if selection == item {
-                            // Slightly darker glass so the
-                            // selected tab reads clearly, and
-                            // no shadow of its own.
+                            // Glass lens: taller than the bar,
+                            // overlapping its top and bottom
+                            // edges, frosted fill, bright rim,
+                            // inner top highlight, no shadow.
                             Capsule()
-                                .fill(theme.transparent
-                                      ? Color.clear
-                                      : Color.white.opacity(
-                                          scheme == .dark
-                                          ? 0.14 : 0.35))
+                                .fill(.ultraThinMaterial)
+                                .overlay(Capsule().fill(
+                                    scheme == .dark
+                                    ? Color.white.opacity(0.16)
+                                    : Color.white.opacity(0.38)))
+                                .overlay(Capsule().fill(
+                                    theme.accentColor(for: scheme)
+                                        .opacity(0.10)))
+                                .overlay(Capsule().strokeBorder(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(
+                                                scheme == .dark
+                                                ? 0.65 : 0.95),
+                                            theme.accentColor(
+                                                for: scheme)
+                                                .opacity(0.45),
+                                            Color.white.opacity(0.25)],
+                                        startPoint: .top,
+                                        endPoint: .bottom),
+                                    lineWidth: 1.2))
                                 .overlay(
-                                    Capsule().fill(
-                                        scheme == .dark
-                                        ? Color.white.opacity(0.10)
-                                        : Color.black.opacity(0.08)))
-                                .overlay(
-                                    Capsule().fill(
-                                        theme.accentColor(for: scheme)
-                                            .opacity(0.22)))
-                                .overlay(
-                                    Capsule().strokeBorder(
-                                        theme.accentColor(for: scheme)
-                                            .opacity(0.45),
-                                        lineWidth: 1))
+                                    Capsule()
+                                        .strokeBorder(
+                                            Color.white.opacity(
+                                                scheme == .dark
+                                                ? 0.28 : 0.55),
+                                            lineWidth: 1)
+                                        .padding(2.5)
+                                        .mask(
+                                            LinearGradient(
+                                                colors: [.white,
+                                                         .clear],
+                                                startPoint: .top,
+                                                endPoint: .center)))
+                                .frame(height: 76)
                                 .matchedGeometryEffect(id: "tab-pill",
                                                        in: pill)
                         }
@@ -169,7 +214,8 @@ struct LiquidGlassTabBar: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(6)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
         .background { GlassSurface(shape: Capsule()) }
         .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.18),
                 radius: 18, y: 8)
@@ -260,7 +306,7 @@ struct Page<Content: View>: View {
                 content()
             }
             .padding(.horizontal, 16).padding(.top, 8)
-            .padding(.bottom, model.status == .idle ? 112 : 196)
+            .padding(.bottom, model.status == .idle ? 120 : 208)
         }
         .scrollContentBackground(.hidden)
     }

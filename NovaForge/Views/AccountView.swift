@@ -34,13 +34,7 @@ struct AccountView: View {
                         .font(.system(size: 19, weight: .semibold,
                                       design: .serif))
                         .foregroundStyle(.primary)
-                    Picker("Appearance", selection: $theme.appearance) {
-                        ForEach(AppearanceMode.allCases) { mode in
-                            Label(mode.title, systemImage: mode.icon)
-                                .tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    AppearanceSelector()
 
                     Text("Theme")
                         .font(.system(size: 19, weight: .semibold,
@@ -61,7 +55,7 @@ struct AccountView: View {
                     Toggle("Transparent", isOn: $theme.transparent)
                         .font(.subheadline)
                         .foregroundStyle(.primary)
-                    Text("Cards, buttons, dock and tab bar turn clear glass and the theme artwork shows through.")
+                    Text("Cards, buttons, dock and tab bar turn frosted glass and the theme artwork glows through the blur.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
@@ -94,6 +88,77 @@ struct AccountView: View {
         }
         .sheet(isPresented: $showLog) { LogView() }
         .sheet(isPresented: $showDiag) { DiagnosticsView() }
+    }
+}
+
+/// Automatic / Light / Dark selector: a frosted glass
+/// track with a sliding glass lens pill on the chosen
+/// mode, like the bottom tab bar. Taps set the appearance
+/// directly, so the switch is instant and obvious.
+struct AppearanceSelector: View {
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
+    @Namespace private var pill
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(AppearanceMode.allCases) { mode in
+                Button {
+                    withAnimation(.spring(response: 0.42,
+                                          dampingFraction: 0.80)) {
+                        theme.appearance = mode
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: mode.icon)
+                            .font(.system(size: 14,
+                                          weight: .semibold))
+                        Text(mode.title)
+                            .font(.subheadline.weight(
+                                theme.appearance == mode
+                                ? .bold : .semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(theme.appearance == mode
+                                     ? theme.accent(for: scheme)
+                                     : Color.primary.opacity(0.55))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 42)
+                    .background {
+                        if theme.appearance == mode {
+                            Capsule()
+                                .fill(.ultraThinMaterial)
+                                .overlay(Capsule().fill(
+                                    scheme == .dark
+                                    ? Color.white.opacity(0.18)
+                                    : Color.white.opacity(0.55)))
+                                .overlay(Capsule().fill(
+                                    theme.accentColor(for: scheme)
+                                        .opacity(0.12)))
+                                .overlay(Capsule().strokeBorder(
+                                    LinearGradient(
+                                        colors: [
+                                            Color.white.opacity(
+                                                scheme == .dark
+                                                ? 0.60 : 0.95),
+                                            theme.accentColor(
+                                                for: scheme)
+                                                .opacity(0.45),
+                                            Color.white.opacity(0.25)],
+                                        startPoint: .top,
+                                        endPoint: .bottom),
+                                    lineWidth: 1.2))
+                                .matchedGeometryEffect(
+                                    id: "appearance-pill", in: pill)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background { GlassSurface(shape: Capsule()) }
     }
 }
 

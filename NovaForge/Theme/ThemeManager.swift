@@ -56,6 +56,30 @@ final class ThemeManager: ObservableObject {
         didSet {
             UserDefaults.standard.set(appearance.rawValue,
                                       forKey: "novaforge.appearance")
+            applyAppearance()
+        }
+    }
+
+    /// Force the chosen scheme on every window. Relying on
+    /// SwiftUI's preferredColorScheme alone proved unreliable
+    /// here: tapping Light/Dark changed the stored value but
+    /// the on-screen scheme never followed. The UIKit window
+    /// override switches the whole app (SwiftUI environment,
+    /// materials, sheets, system controls) immediately, and
+    /// Automatic hands control back to the system.
+    func applyAppearance() {
+        let style: UIUserInterfaceStyle
+        switch appearance {
+        case .automatic: style = .unspecified
+        case .light: style = .light
+        case .dark: style = .dark
+        }
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene
+            else { continue }
+            for window in windowScene.windows {
+                window.overrideUserInterfaceStyle = style
+            }
         }
     }
     /// True only while the user has picked their own color;
@@ -163,22 +187,44 @@ final class ThemeManager: ObservableObject {
     /// handy; prefer accentColor(for:).
     var accentColor: Color { accentColor(for: effectiveScheme) }
 
-    /// Gradient start (Python --a1). A custom color replaces
-    /// the whole gradient with itself, lightened a touch.
-    func gradientStart(for scheme: ColorScheme) -> Color {
-        if customEnabled {
-            return Color(UIColor(customColor)
-                .mixed(with: .white, 0.18))
+    /// Solid primary fill: the theme/custom accent, pulled
+    /// to a strength that reads as a real button in both
+    /// modes. Pale accents (peach, ice blue) are darkened in
+    /// light mode instead of washing out across a wide
+    /// two-hue gradient; very dark accents are lifted a
+    /// touch in dark mode.
+    func primaryFill(for scheme: ColorScheme) -> Color {
+        let base = accentColor(for: scheme)
+        let lum = luminance(of: base)
+        if scheme == .light, lum > 0.50 {
+            return Color(UIColor(base).mixed(
+                with: .black, min(0.48, (lum - 0.42) * 1.05)))
         }
-        if let palette { return Color(UIColor(hex: palette.a1)) }
-        return normalAccent(scheme)
+        if scheme == .dark, lum < 0.22 {
+            return Color(UIColor(base).mixed(with: .white, 0.22))
+        }
+        return base
     }
 
-    /// Gradient end (Python --a2).
+    /// Text on the primary fill, chosen by the fill's own
+    /// luminance so it is always readable.
+    func primaryText(for scheme: ColorScheme) -> Color {
+        luminance(of: primaryFill(for: scheme)) > 0.55
+            ? Color.black.opacity(0.85) : .white
+    }
+
+    /// Tight same-hue gradient around the primary fill
+    /// (letter tiles, step connector, progress bar): the
+    /// fill lightened a touch at one end, deepened at the
+    /// other. Never a washed two-hue sweep.
+    func gradientStart(for scheme: ColorScheme) -> Color {
+        Color(UIColor(primaryFill(for: scheme))
+            .mixed(with: .white, 0.14))
+    }
+
     func gradientEnd(for scheme: ColorScheme) -> Color {
-        if customEnabled { return customColor }
-        if let palette { return Color(UIColor(hex: palette.a2)) }
-        return normalAccent(scheme).opacity(0.75)
+        Color(UIColor(primaryFill(for: scheme))
+            .mixed(with: .black, 0.14))
     }
 
     /// Underline / progress glow tone (Python --gold).
@@ -188,15 +234,10 @@ final class ThemeManager: ObservableObject {
         return normalAccent(scheme)
     }
 
-    /// Deep tone for text on the accent gradient (Python
-    /// --ink); white on a dark custom color.
+    /// Text on accent fills (letter tiles, logo tile):
+    /// luminance-chosen against the actual fill.
     func inkColor(for scheme: ColorScheme) -> Color {
-        if customEnabled {
-            return luminance(of: customColor) > 0.55
-                ? Color.black.opacity(0.85) : .white
-        }
-        if let palette { return Color(UIColor(hex: palette.ink)) }
-        return .white
+        primaryText(for: scheme)
     }
 
     private func luminance(of color: Color) -> CGFloat {
@@ -225,16 +266,15 @@ final class ThemeManager: ObservableObject {
         return Color(UIColor(base).mixed(with: .black, t))
     }
 
-    /// Primary button fill: theme gradient is applied by the
-    /// button style; this is the solid accent for bars, dots
-    /// and pills.
+    /// Solid accent for bars, dots and pills: same strength
+    /// as the primary button fill.
     func buttonFill(for scheme: ColorScheme) -> Color {
-        accentColor(for: scheme)
+        primaryFill(for: scheme)
     }
 
-    /// Text on the primary button gradient.
+    /// Text on the primary button.
     func buttonText(for scheme: ColorScheme) -> Color {
-        inkColor(for: scheme)
+        primaryText(for: scheme)
     }
 
     func secondary(for scheme: ColorScheme) -> Color {
@@ -243,18 +283,27 @@ final class ThemeManager: ObservableObject {
 
     // MARK: Surfaces (solid vs transparent glass)
 
-    /// Fill laid over the blur (solid) or standing alone
-    /// (transparent, background shows through), for cards,
-    /// ghost buttons, dock and tab bar.
+    /// Tint laid over the frosted material blur (the blur is
+    /// always there — see GlassSurface). Transparent ON is
+    /// lighter glass: artwork glows through the frost but
+    /// text stays fully readable. OFF is more solid. A
+    /// surface is never fully clear in either mode.
     func surfaceFill(for scheme: ColorScheme) -> Color {
         if transparent {
             return scheme == .dark
-                ? Color.black.opacity(0.10)
-                : Color.white.opacity(0.28)
+                ? Color.black.opacity(0.22)
+                : Color.white.opacity(0.30)
         }
         return scheme == .dark
-            ? Color.black.opacity(0.38)
-            : Color.white.opacity(0.62)
+            ? Color.black.opacity(0.42)
+            : Color.white.opacity(0.58)
+    }
+
+    /// Theme tint mixed into the glass, stronger when
+    /// transparent so the glass carries the theme colour.
+    func surfaceTint(for scheme: ColorScheme) -> Color {
+        accentColor(for: scheme)
+            .opacity(transparent ? 0.10 : 0.05)
     }
 
     /// Text-field fill, a touch stronger than cards so the
@@ -262,23 +311,24 @@ final class ThemeManager: ObservableObject {
     func fieldFill(for scheme: ColorScheme) -> Color {
         if transparent {
             return scheme == .dark
-                ? Color.white.opacity(0.08)
-                : Color.white.opacity(0.45)
+                ? Color.black.opacity(0.30)
+                : Color.white.opacity(0.55)
         }
         return scheme == .dark
             ? Color.white.opacity(0.10)
             : Color.white.opacity(0.75)
     }
 
-    /// Hairline border for glass surfaces; in transparent
-    /// mode it picks up a hint of the theme accent.
+    /// Bright rim for glass surfaces, like the edge light on
+    /// Liquid Glass; picks up a hint of the theme accent
+    /// when transparent.
     func surfaceBorder(for scheme: ColorScheme) -> Color {
         if transparent {
             return accentColor(for: scheme).opacity(
-                scheme == .dark ? 0.35 : 0.30)
+                scheme == .dark ? 0.40 : 0.35)
         }
         return scheme == .dark
-            ? Color.white.opacity(0.20)
-            : Color.black.opacity(0.08)
+            ? Color.white.opacity(0.24)
+            : Color.black.opacity(0.10)
     }
 }
