@@ -3,8 +3,7 @@ import UIKit
 
 /// Animated theme background effects, ported from the
 /// Python UI (buildFx + the fx-* CSS): each theme has its
-/// own effect over the artwork, plus two drifting mist
-/// layers shared by every theme. Drawn in a single Canvas
+/// own effect over the artwork. Drawn in a single Canvas
 /// driven by the caller's TimelineView, with seeded
 /// pseudo-random particles so the layout is identical on
 /// every frame (no reshuffling) and no per-particle views.
@@ -209,27 +208,6 @@ private struct FxRenderer {
 
     // MARK: Shared layers
 
-    /// The two drifting mist layers every Python theme has
-    /// (26s / 34s alternate, blurred pale ellipses).
-    private mutating func drawMist() {
-        let mist = Color(red: 221 / 255, green: 230 / 255,
-                         blue: 242 / 255)
-        let layers: [(top: Double, duration: Double,
-                      phase: Double, alpha: Double)] = [
-            (0.06, 26, 0, 0.15),
-            (0.54, 34, 12.0 / 34.0, 0.11),
-        ]
-        for layer in layers {
-            let p = pulse(layer.duration * 2, layer.phase / 2)
-            let width = w * 1.6 * (1 + 0.12 * p)
-            let centerX = w * (0.39 + 0.25 * p)
-            let centerY = h * (layer.top + 0.22)
-            blob(center: CGPoint(x: centerX, y: centerY),
-                 width: width, height: h * 0.44,
-                 color: mist, alpha: layer.alpha)
-        }
-    }
-
     /// Rising embers / spores / ash / motes: the Python
     /// `ember` keyframes with per-effect parameters.
     private mutating func drawRising(seed: UInt64,
@@ -309,7 +287,6 @@ private struct FxRenderer {
     // MARK: Per-theme effects
 
     mutating func draw() {
-        drawMist()
         switch palette.id {
         case "portal": drawPortal()
         case "storm": drawStorm()
