@@ -83,7 +83,7 @@ public final class DeviceSession {
     private var deviceNameValue: String
     private var deviceModelValue: String
 
-    public init(record: PairingRecord) {
+    init(record: PairingRecord) {
         self.record = record
         self.udidValue = record.peer.udid
         self.deviceNameValue = record.peer.name

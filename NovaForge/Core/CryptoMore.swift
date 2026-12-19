@@ -204,29 +204,29 @@ public enum CryptoMore {
     /// portal build_csr, with subject C=US, O=NovaForge, CN=NovaForge.
     public static func buildCSR(key: RSAKey) throws -> String {
         func rdn(_ oid: String, _ value: Data) -> Data {
-            DER.setOf([DER.sequence([DER.oid(oid), value])])
+            DERKit.setOf([DERKit.sequence([DERKit.oid(oid), value])])
         }
-        let subject: Data = DER.sequence([
-            rdn("2.5.4.6", DER.printable("US")),
-            rdn("2.5.4.10", DER.utf8("NovaForge")),
-            rdn("2.5.4.3", DER.utf8("NovaForge")),
+        let subject: Data = DERKit.sequence([
+            rdn("2.5.4.6", DERKit.printable("US")),
+            rdn("2.5.4.10", DERKit.utf8("NovaForge")),
+            rdn("2.5.4.3", DERKit.utf8("NovaForge")),
         ])
-        let spki: Data = DER.sequence([
-            DER.sequence([DER.oid("1.2.840.113549.1.1.1"), DER.null()]),
-            DER.bits(try key.publicKeyPKCS1()),
+        let spki: Data = DERKit.sequence([
+            DERKit.sequence([DERKit.oid("1.2.840.113549.1.1.1"), DERKit.null()]),
+            DERKit.bits(try key.publicKeyPKCS1()),
         ])
         // CertificationRequestInfo: version 0, subject, SPKI, no attributes.
-        let info: Data = DER.sequence([
-            DER.integer(0),
+        let info: Data = DERKit.sequence([
+            DERKit.integer(0),
             subject,
             spki,
-            DER.context(0, content: Data()),
+            DERKit.context(0, content: Data()),
         ])
         let signature: Data = try key.signSHA256(info)
-        let csr: Data = DER.sequence([
+        let csr: Data = DERKit.sequence([
             info,
-            DER.sequence([DER.oid("1.2.840.113549.1.1.11"), DER.null()]),
-            DER.bits(signature),
+            DERKit.sequence([DERKit.oid("1.2.840.113549.1.1.11"), DERKit.null()]),
+            DERKit.bits(signature),
         ])
         let base64: String = csr.base64EncodedString()
         var lines: [String] = []
