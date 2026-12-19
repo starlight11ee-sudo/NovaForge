@@ -1,8 +1,5 @@
 name: NovaForge
 options:
-  # iOS 17.0 matches the target the code has actually been compiled
-  # against so far; no iOS 17-only APIs were found, but 16.0 was
-  # never compile-tested, so 17.0 is the safe floor.
   bundleIdPrefix: com.novaforge
   deploymentTarget:
     iOS: "17.0"
@@ -10,12 +7,9 @@ options:
 
 settings:
   base:
-    # Xcode only accepts language modes 4 / 4.2 / 5 / 6 here; "5.9" is
-    # not a valid SWIFT_VERSION and can fail the build. The code uses
-    # no Swift 6-only features, so Swift 5 mode is correct.
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.4.4"
-    CURRENT_PROJECT_VERSION: "17"
+    MARKETING_VERSION: "0.5.0"
+    CURRENT_PROJECT_VERSION: "18"
 
 targets:
   NovaForge:
@@ -34,15 +28,9 @@ targets:
         # UIBackgroundModes (audio) lives in NovaForge/Info.plist
         # itself; no INFOPLIST_KEY duplicate.
         GENERATE_INFOPLIST_FILE: NO
-        # No asset catalog yet, so no ASSETCATALOG_COMPILER_APPICON_NAME:
-        # pointing it at a missing AppIcon set can fail actool in CI.
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
-        # No development team is hardcoded. In Xcode, select your own
-        # Apple ID team under Signing & Capabilities before running on
-        # a device. The CI workflow builds unsigned instead.
         DEVELOPMENT_TEAM: ""
-
 
 schemes:
   NovaForge:

@@ -32,8 +32,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
@@ -44,7 +42,11 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>NovaForge talks to on-device developer services over the local WireGuard loopback tunnel.</string>
+	<string>NovaForge announces itself on your Wi-Fi so Settings can pair with this iPhone, and talks to on-device developer services over the NovaForge tunnel.</string>
 </dict>
 </plist>
