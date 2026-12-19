@@ -141,21 +141,24 @@ struct LiquidGlassTabBar: View {
                             // selected tab reads clearly, and
                             // no shadow of its own.
                             Capsule()
-                                .fill(.ultraThinMaterial)
+                                .fill(theme.transparent
+                                      ? Color.clear
+                                      : Color.white.opacity(
+                                          scheme == .dark
+                                          ? 0.14 : 0.35))
                                 .overlay(
                                     Capsule().fill(
                                         scheme == .dark
-                                        ? Color.white.opacity(0.22)
-                                        : Color.black.opacity(0.10)))
+                                        ? Color.white.opacity(0.10)
+                                        : Color.black.opacity(0.08)))
                                 .overlay(
                                     Capsule().fill(
-                                        theme.accentColor
-                                            .opacity(0.12)))
+                                        theme.accentColor(for: scheme)
+                                            .opacity(0.22)))
                                 .overlay(
                                     Capsule().strokeBorder(
-                                        scheme == .dark
-                                        ? Color.white.opacity(0.35)
-                                        : Color.black.opacity(0.08),
+                                        theme.accentColor(for: scheme)
+                                            .opacity(0.45),
                                         lineWidth: 1))
                                 .matchedGeometryEffect(id: "tab-pill",
                                                        in: pill)
@@ -167,21 +170,7 @@ struct LiquidGlassTabBar: View {
             }
         }
         .padding(6)
-        .background {
-            Capsule()
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    Capsule().fill(scheme == .dark
-                                   ? Color.black.opacity(0.30)
-                                   : Color.white.opacity(0.45)))
-        }
-        .overlay(
-            Capsule().strokeBorder(
-                LinearGradient(
-                    colors: [Color.white.opacity(scheme == .dark ? 0.45 : 0.9),
-                             Color.primary.opacity(0.10)],
-                    startPoint: .top, endPoint: .bottom),
-                lineWidth: 1))
+        .background { GlassSurface(shape: Capsule()) }
         .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.18),
                 radius: 18, y: 8)
     }
@@ -221,27 +210,35 @@ struct ProgressDock: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.primary.opacity(0.85))
             }
-            ProgressView(value: min(max(model.progress, 0), 1))
-                .tint(model.status == .failed ? Color.red
-                      : theme.buttonFill(for: scheme))
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.15))
+                    Capsule()
+                        .fill(model.status == .failed
+                              ? LinearGradient(
+                                  colors: [Color.red,
+                                           Color.red.opacity(0.7)],
+                                  startPoint: .leading,
+                                  endPoint: .trailing)
+                              : LinearGradient(
+                                  colors: [theme.gradientStart(
+                                               for: scheme),
+                                           theme.goldColor(
+                                               for: scheme)],
+                                  startPoint: .leading,
+                                  endPoint: .trailing))
+                        .frame(width: geo.size.width
+                               * min(max(model.progress, 0), 1))
+                }
+            }
+            .frame(height: 5)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 24,
-                                     style: .continuous)
-                        .fill(scheme == .dark
-                              ? Color.black.opacity(0.42)
-                              : Color.white.opacity(0.55)))
+            GlassSurface(shape: RoundedRectangle(
+                cornerRadius: 24, style: .continuous))
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(
-                    scheme == .dark ? Color.white.opacity(0.20)
-                                    : Color.black.opacity(0.08),
-                    lineWidth: 1))
         .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.15),
                 radius: 16, y: 8)
     }

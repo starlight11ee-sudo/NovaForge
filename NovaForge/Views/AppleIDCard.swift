@@ -62,8 +62,7 @@ struct AppleIDCard: View {
                     .font(.system(.title3, design: .monospaced))
                     .foregroundStyle(.primary)
                     .padding(12)
-                    .background(.ultraThinMaterial,
-                                in: RoundedRectangle(cornerRadius: 14))
+                    .glassField()
                 Button("Submit code") {
                     let c = code; code = ""; apple.answer(c)
                 }
@@ -106,14 +105,12 @@ struct AppleIDCard: View {
             .textInputAutocapitalization(.never).autocorrectionDisabled()
             .foregroundStyle(.primary)
             .padding(12)
-            .background(.ultraThinMaterial,
-                        in: RoundedRectangle(cornerRadius: 14))
+            .glassField()
         SecureField("Password", text: $password)
             .textContentType(.password)
             .foregroundStyle(.primary)
             .padding(12)
-            .background(.ultraThinMaterial,
-                        in: RoundedRectangle(cornerRadius: 14))
+            .glassField()
         Text("The password only goes to Apple. It is not saved.")
             .font(.caption).foregroundStyle(Color.primary.opacity(0.65))
         Button("Sign in (2FA)") {

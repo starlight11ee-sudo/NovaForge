@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Account page like the Python UI: numbered steps 1 Pair,
 /// 2 Apple ID, 3 Phone link, then appearance (Automatic /
-/// Light / Dark) and the custom color picker. No revoke button.
+/// Light / Dark), the theme picker, transparent glass and
+/// the custom color picker. No revoke button.
 struct AccountView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var theme: ThemeManager
@@ -40,13 +41,47 @@ struct AccountView: View {
                         }
                     }
                     .pickerStyle(.segmented)
-                    ColorPicker("Custom color",
-                                selection: $theme.accentColor,
-                                supportsOpacity: false)
+
+                    Text("Theme")
+                        .font(.system(size: 19, weight: .semibold,
+                                      design: .serif))
+                        .foregroundStyle(.primary)
+                        .padding(.top, 4)
+                    LazyVGrid(
+                        columns: [GridItem(.flexible(), spacing: 10),
+                                  GridItem(.flexible(), spacing: 10)],
+                        spacing: 10
+                    ) {
+                        ForEach(Palette.all) { palette in
+                            ThemeChip(palette: palette)
+                        }
+                        NormalChip()
+                    }
+
+                    Toggle("Transparent", isOn: $theme.transparent)
                         .font(.subheadline)
                         .foregroundStyle(.primary)
+                    Text("Cards, buttons, dock and tab bar turn clear glass and the theme artwork shows through.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    ColorPicker(
+                        "Custom color",
+                        selection: Binding(
+                            get: { theme.customColor },
+                            set: { theme.customColor = $0
+                                   theme.customEnabled = true }),
+                        supportsOpacity: false)
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                    Text(theme.customEnabled
+                         ? "Your custom color is overriding the theme accent."
+                         : "Pick a color to override the theme accent. Picking a theme returns to its own color.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Button("Reset color") { theme.resetAccent() }
                         .buttonStyle(GhostButtonStyle())
+                        .disabled(!theme.customEnabled)
                 }
             }
 
@@ -65,24 +100,27 @@ struct AccountView: View {
 /// Numbered step with the vertical connector line, like the
 /// Python UI steps column.
 struct StepRow<Content: View>: View {
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
     let number: Int
-    /// Green circle when the step is done, red/peach when not,
+    /// Green circle when the step is done, red when not,
     /// like the Python UI steps column.
     var done: Bool = false
     var isLast: Bool = false
     @ViewBuilder var content: () -> Content
 
     private var circleColor: Color {
-        done ? Color(red: 0.49, green: 1.0, blue: 0.75)
-             : Color(red: 1.0, green: 0.72, blue: 0.62)
+        done ? ThemeManager.mint : ThemeManager.bad
     }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.headline.weight(.bold))
-                .foregroundStyle(Color(red: 0.05, green: 0.16,
-                                       blue: 0.11))
+                .foregroundStyle(done
+                                 ? Color(red: 0.02, green: 0.16,
+                                         blue: 0.11)
+                                 : Color.white)
                 .frame(width: 44, height: 44)
                 .background(circleColor, in: Circle())
             content()
@@ -90,7 +128,11 @@ struct StepRow<Content: View>: View {
         .background(alignment: .topLeading) {
             if !isLast {
                 Rectangle()
-                    .fill(circleColor.opacity(0.55))
+                    .fill(LinearGradient(
+                        colors: [theme.gradientStart(for: scheme),
+                                 theme.gradientEnd(for: scheme)],
+                        startPoint: .top, endPoint: .bottom)
+                        .opacity(0.55))
                     .frame(width: 2)
                     .padding(.leading, 21)
                     .padding(.top, 44)
@@ -132,5 +174,133 @@ struct LogView: View {
         case .warn: return .orange
         case .bad: return .red
         }
+    }
+}
+
+/// One theme in the picker grid, like the Python UI chips:
+/// artwork preview, name, subtitle; the selected chip gets
+/// a theme-accent border. Tapping it also returns the
+/// accent to the theme's own color.
+struct ThemeChip: View {
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
+    let palette: Palette
+
+    private var selected: Bool { theme.themeID == palette.id }
+
+    var body: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                theme.selectTheme(palette.id)
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Color.clear
+                    .frame(height: 84)
+                    .frame(maxWidth: .infinity)
+                    .overlay {
+                        if let img = palette.bgImage {
+                            Image(uiImage: img).resizable()
+                                .scaledToFill()
+                        } else {
+                            LinearGradient(
+                                colors: [Color(UIColor(hex: palette.a1)),
+                                         Color(UIColor(hex: palette.a2))],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing)
+                        }
+                    }
+                    .clipped()
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(Color(UIColor(hex: palette.act)))
+                        .frame(width: 10, height: 10)
+                    Text(palette.name)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12).padding(.top, 8)
+                Text(palette.subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 10)
+            }
+            .background { GlassSurface(shape: RoundedRectangle(
+                cornerRadius: 24, style: .continuous)) }
+            .clipShape(RoundedRectangle(cornerRadius: 24,
+                                        style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24,
+                                 style: .continuous)
+                    .strokeBorder(
+                        selected
+                        ? Color(UIColor(hex: palette.act))
+                        : Color.clear,
+                        lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The Normal look: plain white in light mode, plain dark
+/// in dark mode, no artwork, neutral accent.
+struct NormalChip: View {
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
+
+    private var selected: Bool { theme.isNormal }
+
+    var body: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                theme.selectTheme("none")
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                ZStack {
+                    scheme == .dark
+                        ? Color(red: 0.10, green: 0.10, blue: 0.11)
+                        : Color.white
+                    Image(systemName: "circle.lefthalf.filled")
+                        .font(.system(size: 30))
+                        .foregroundStyle(.secondary)
+                }
+                .frame(height: 84)
+                .frame(maxWidth: .infinity)
+                .clipped()
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(theme.accentColor(for: scheme))
+                        .frame(width: 10, height: 10)
+                    Text("Normal")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12).padding(.top, 8)
+                Text("White / dark, no theme")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 10)
+            }
+            .background { GlassSurface(shape: RoundedRectangle(
+                cornerRadius: 24, style: .continuous)) }
+            .clipShape(RoundedRectangle(cornerRadius: 24,
+                                        style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24,
+                                 style: .continuous)
+                    .strokeBorder(
+                        selected
+                        ? theme.accentColor(for: scheme)
+                        : Color.clear,
+                        lineWidth: 2))
+        }
+        .buttonStyle(.plain)
     }
 }

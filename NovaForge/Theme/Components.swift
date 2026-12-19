@@ -1,17 +1,36 @@
 import SwiftUI
 import UIKit
 
-/// Nebula artwork behind everything, like the Python UI: dimmed
-/// in dark mode, washed with white in light mode.
+/// Theme artwork behind everything, like the Python UI.
+/// Dark: artwork dimmed under a shade gradient. Light: the
+/// artwork softened (lower opacity and saturation) over a
+/// pale tint of the theme's own light tone, so it reads as a
+/// light theme instead of a washed-out dark image. Normal
+/// look: plain white / plain dark, no artwork.
 struct ThemedBackground: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
 
+    private var baseColor: Color {
+        if theme.isNormal {
+            return scheme == .dark
+                ? Color(red: 0.05, green: 0.05, blue: 0.06)
+                : Color.white
+        }
+        if scheme == .dark {
+            return Color(red: 0.02, green: 0.03, blue: 0.04)
+        }
+        // Pale wash of the theme's light tone.
+        if let palette = theme.palette {
+            return Color(UIColor(hex: palette.a1)
+                .mixed(with: .white, 0.82))
+        }
+        return Color.white
+    }
+
     var body: some View {
         ZStack {
-            scheme == .dark
-                ? Color(red: 0.02, green: 0.03, blue: 0.04)
-                : Color(red: 0.96, green: 0.97, blue: 0.98)
+            baseColor
             if let img = theme.backgroundImage {
                 GeometryReader { g in
                     Image(uiImage: img).resizable().scaledToFill()
@@ -19,26 +38,49 @@ struct ThemedBackground: View {
                                height: g.size.height,
                                alignment: .top)
                         .clipped()
-                        .opacity(scheme == .dark ? 0.85 : 0.38)
+                        .saturation(scheme == .dark ? 1.0 : 0.55)
+                        .opacity(scheme == .dark ? 0.85 : 0.30)
                 }
             }
-            LinearGradient(
-                colors: scheme == .dark
-                    ? [.black.opacity(0.45), .black.opacity(0.20),
-                       .black.opacity(0.78)]
-                    : [.white.opacity(0.55), .white.opacity(0.70),
-                       .white.opacity(0.92)],
-                startPoint: .top, endPoint: .bottom)
+            if !theme.isNormal {
+                LinearGradient(
+                    colors: scheme == .dark
+                        ? [.black.opacity(0.50), .black.opacity(0.22),
+                           .black.opacity(0.78)]
+                        : [.white.opacity(0.38), .white.opacity(0.55),
+                           .white.opacity(0.88)],
+                    startPoint: .top, endPoint: .bottom)
+            }
         }
-        .overlay(theme.accentColor
-            .opacity(scheme == .dark ? 0.05 : 0.08)
-            .ignoresSafeArea())
         .ignoresSafeArea()
         .animation(.easeInOut(duration: 0.3), value: scheme)
+        .animation(.easeInOut(duration: 0.3), value: theme.themeID)
     }
 }
 
-/// Glass card that adapts to light/dark, like the Python UI cards.
+/// Glass surface shared by cards, ghost buttons, dock and
+/// tab bar. Solid: blurred material plus a tint fill.
+/// Transparent: almost clear fill only, so the theme
+/// artwork shows through like the Python UI glass.
+struct GlassSurface<S: InsettableShape>: View {
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
+    let shape: S
+
+    var body: some View {
+        ZStack {
+            if !theme.transparent {
+                shape.fill(.ultraThinMaterial)
+            }
+            shape.fill(theme.surfaceFill(for: scheme))
+        }
+        .overlay(shape.strokeBorder(
+            theme.surfaceBorder(for: scheme), lineWidth: 1))
+    }
+}
+
+/// Glass card that adapts to theme, light/dark and the
+/// transparent toggle, like the Python UI cards.
 struct Card<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     var padding: CGFloat = 16
@@ -49,37 +91,50 @@ struct Card<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 28,
-                                         style: .continuous)
-                            .fill(scheme == .dark
-                                  ? Color.black.opacity(0.38)
-                                  : Color.white.opacity(0.55)))
+                GlassSurface(shape: RoundedRectangle(
+                    cornerRadius: 28, style: .continuous))
             }
-            .overlay(
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .strokeBorder(
-                        scheme == .dark ? Color.white.opacity(0.20)
-                                        : Color.black.opacity(0.08),
-                        lineWidth: 1)
-            )
             .shadow(color: .black.opacity(scheme == .dark ? 0.35 : 0.10),
                     radius: 14, y: 8)
     }
 }
 
+/// Text-field background matching the glass surfaces, with
+/// a theme-accent border.
+struct GlassField: ViewModifier {
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: 14,
+                                 style: .continuous)
+                    .fill(theme.fieldFill(for: scheme)))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14,
+                                 style: .continuous)
+                    .strokeBorder(
+                        theme.accentColor(for: scheme)
+                            .opacity(0.35),
+                        lineWidth: 1))
+    }
+}
+
+extension View {
+    func glassField() -> some View { modifier(GlassField()) }
+}
+
 /// Small status pill like the Python UI: green when the step
-/// is done/linked, red when it is not.
+/// is done/linked, red when it is not. Status colours never
+/// follow the theme.
 struct StatusPill: View {
     @Environment(\.colorScheme) private var scheme
     let text: String
     var done: Bool = false
 
     private var color: Color {
-        done ? ThemeManager.mint
-             : Color(red: 1.0, green: 0.42, blue: 0.49)
+        done ? ThemeManager.mint : ThemeManager.bad
     }
 
     var body: some View {
@@ -94,12 +149,14 @@ struct StatusPill: View {
     }
 }
 
-/// Top header like the Python UI: circular nebula logo,
+/// Top header like the Python UI: circular theme logo,
 /// NovaForge name, SIGN · INSTALL, and Phone / Apple pills
 /// with a green dot when linked/signed in, red when not.
+/// The logo ring and pill borders follow the theme accent.
 struct AppHeader: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
 
     private var appleOK: Bool {
         if case .signedIn = model.apple.phase { return true }
@@ -109,16 +166,28 @@ struct AppHeader: View {
     var body: some View {
         HStack(spacing: 12) {
             Group {
-                if let img = theme.backgroundImage {
+                if let img = theme.logoImage {
                     Image(uiImage: img).resizable().scaledToFill()
                 } else {
-                    theme.accentColor
+                    // Normal look: neutral letter tile.
+                    ZStack {
+                        LinearGradient(
+                            colors: [theme.gradientStart(for: scheme),
+                                     theme.gradientEnd(for: scheme)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing)
+                        Text("N")
+                            .font(.system(size: 20, weight: .bold,
+                                          design: .rounded))
+                            .foregroundStyle(.white)
+                    }
                 }
             }
             .frame(width: 44, height: 44)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(
-                Color.primary.opacity(0.25), lineWidth: 1))
+                theme.accentColor(for: scheme).opacity(0.55),
+                lineWidth: 1))
             VStack(alignment: .leading, spacing: 2) {
                 Text("NovaForge")
                     .font(.system(size: 19, weight: .semibold,
@@ -145,13 +214,14 @@ struct AppHeader: View {
 }
 
 struct HeaderDotPill: View {
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
     let label: String
     let ok: Bool
     var body: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(ok ? ThemeManager.mint
-                         : Color(red: 1.0, green: 0.42, blue: 0.49))
+                .fill(ok ? ThemeManager.mint : ThemeManager.bad)
                 .frame(width: 8, height: 8)
             Text(label)
                 .font(.caption.weight(.semibold))
@@ -159,9 +229,7 @@ struct HeaderDotPill: View {
         }
         .padding(.horizontal, 11).padding(.vertical, 6)
         .fixedSize(horizontal: true, vertical: false)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(
-            Color.primary.opacity(0.20), lineWidth: 1))
+        .background { GlassSurface(shape: Capsule()) }
     }
 }
 
@@ -182,6 +250,8 @@ struct StepHeader: View {
     }
 }
 
+/// Primary button: theme gradient (Python --a1 to --a2)
+/// with ink text; a custom color makes its own gradient.
 struct PrimaryButtonStyle: ButtonStyle {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
@@ -192,9 +262,16 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(theme.buttonText(for: scheme))
             .padding(.vertical, 13).padding(.horizontal, 18)
             .frame(maxWidth: .infinity)
-            .background(theme.buttonFill(for: scheme)
-                            .opacity(enabled ? 1 : 0.4),
-                        in: Capsule())
+            .background(
+                LinearGradient(
+                    colors: [theme.gradientStart(for: scheme),
+                             theme.gradientEnd(for: scheme)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing)
+                    .opacity(enabled ? 1 : 0.4),
+                in: Capsule())
+            .overlay(Capsule().strokeBorder(
+                Color.white.opacity(0.35), lineWidth: 1))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
 }
@@ -207,9 +284,7 @@ struct GhostButtonStyle: ButtonStyle {
             .foregroundStyle(.primary)
             .padding(.vertical, 13).padding(.horizontal, 18)
             .frame(maxWidth: .infinity)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(
-                Color.primary.opacity(0.25), lineWidth: 1))
+            .background { GlassSurface(shape: Capsule()) }
             .opacity(enabled ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
@@ -223,25 +298,37 @@ struct SmallPillButtonStyle: ButtonStyle {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.primary)
             .padding(.vertical, 9).padding(.horizontal, 20)
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(
-                Color.primary.opacity(0.25), lineWidth: 1))
+            .background { GlassSurface(shape: Capsule()) }
             .opacity(enabled ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
 }
 
+/// Serif page title with the Python UI accent underline:
+/// a short gold bar fading out under the title.
 struct ScreenTitle: View {
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
     let text: String
     var body: some View {
-        Text(text)
-            .font(.system(size: 34, weight: .bold, design: .serif))
-            .foregroundStyle(.primary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(text)
+                .font(.system(size: 34, weight: .bold, design: .serif))
+                .foregroundStyle(.primary)
+            Capsule()
+                .fill(LinearGradient(
+                    colors: [theme.goldColor(for: scheme),
+                             theme.goldColor(for: scheme).opacity(0)],
+                    startPoint: .leading, endPoint: .trailing))
+                .frame(width: 70, height: 2.5)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// App icon with a letter-avatar fallback when no icon is known.
+/// App icon with a letter-avatar fallback when no icon is
+/// known. The letter tile uses the theme gradient with ink
+/// text, like the Python UI icons.
 struct AppIconView: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
@@ -258,14 +345,14 @@ struct AppIconView: View {
             } else {
                 ZStack {
                     LinearGradient(
-                        colors: [theme.accentColor,
-                                 theme.accentColor.opacity(0.55)],
+                        colors: [theme.gradientStart(for: scheme),
+                                 theme.gradientEnd(for: scheme)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing)
                     Text(String(name.prefix(1)).uppercased())
                         .font(.system(size: size * 0.42,
                                       weight: .bold, design: .rounded))
-                        .foregroundStyle(theme.buttonText(for: scheme))
+                        .foregroundStyle(theme.inkColor(for: scheme))
                 }
             }
         }

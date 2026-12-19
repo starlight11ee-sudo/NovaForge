@@ -3,6 +3,8 @@ import UniformTypeIdentifiers
 
 struct SignView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
     @StateObject private var library = IPALibrary()
     @State private var picking = false
     @State private var selected: SavedIPA?
@@ -77,7 +79,7 @@ struct SignView: View {
                                     Image(systemName:
                                         "checkmark.circle.fill")
                                         .foregroundStyle(
-                                            ThemeManager.mint)
+                                            theme.accent(for: scheme))
                                 }
                             }
                         }
@@ -140,6 +142,7 @@ struct SignView: View {
 /// Full swipe clamps at -(358-16); the pill then spans
 /// 32...342, still inside the card.
 struct SwipeDeleteRow<Content: View>: View {
+    @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
     let onTap: () -> Void
     let onDelete: () -> Void
@@ -171,15 +174,8 @@ struct SwipeDeleteRow<Content: View>: View {
         GeometryReader { geo in
             ZStack(alignment: .trailing) {
                 // Card interior behind the sliding content.
-                RoundedRectangle(cornerRadius: corner,
-                                 style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: corner,
-                                         style: .continuous)
-                            .fill(scheme == .dark
-                                  ? Color.black.opacity(0.38)
-                                  : Color.white.opacity(0.55)))
+                GlassSurface(shape: RoundedRectangle(
+                    cornerRadius: corner, style: .continuous))
 
                 // Round red trash button / expanding pill,
                 // always fully inside the card.
@@ -213,18 +209,9 @@ struct SwipeDeleteRow<Content: View>: View {
                     .frame(width: geo.size.width, height: 64,
                            alignment: .leading)
                     .background {
-                        RoundedRectangle(cornerRadius: corner,
-                                         style: .continuous)
-                            .fill(.ultraThinMaterial)
-                            .overlay(
-                                RoundedRectangle(
-                                    cornerRadius: corner,
-                                    style: .continuous)
-                                    .fill(scheme == .dark
-                                          ? Color.black
-                                              .opacity(0.38)
-                                          : Color.white
-                                              .opacity(0.55)))
+                        GlassSurface(shape: RoundedRectangle(
+                            cornerRadius: corner,
+                            style: .continuous))
                     }
                     .offset(x: offset)
                     .contentShape(Rectangle())
@@ -294,9 +281,7 @@ struct SwipeDeleteRow<Content: View>: View {
                 RoundedRectangle(cornerRadius: corner,
                                  style: .continuous)
                     .strokeBorder(
-                        scheme == .dark
-                        ? Color.white.opacity(0.20)
-                        : Color.black.opacity(0.08),
+                        theme.surfaceBorder(for: scheme),
                         lineWidth: 1))
         }
         .frame(height: 64)
