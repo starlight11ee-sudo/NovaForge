@@ -3,10 +3,10 @@ import UIKit
 
 /// Theme artwork behind everything, like the Python UI.
 /// Dark: artwork dimmed under a shade gradient. Light: the
-/// artwork softened (lower opacity and saturation) over a
-/// pale tint of the theme's own light tone, so it reads as a
-/// light theme instead of a washed-out dark image. Normal
-/// look: plain white / plain dark, no artwork.
+/// artwork stays clearly visible and colourful (only a
+/// gentle white veil, stronger at the bottom), never washed
+/// out to white; the glass card fills carry text contrast.
+/// Normal look: plain white / plain dark, no artwork.
 struct ThemedBackground: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
@@ -20,10 +20,10 @@ struct ThemedBackground: View {
         if scheme == .dark {
             return Color(red: 0.02, green: 0.03, blue: 0.04)
         }
-        // Pale wash of the theme's light tone.
+        // Light tint of the theme's own tone under the art.
         if let palette = theme.palette {
             return Color(UIColor(hex: palette.a1)
-                .mixed(with: .white, 0.82))
+                .mixed(with: .white, 0.45))
         }
         return Color.white
     }
@@ -38,8 +38,8 @@ struct ThemedBackground: View {
                                height: g.size.height,
                                alignment: .top)
                         .clipped()
-                        .saturation(scheme == .dark ? 1.0 : 0.55)
-                        .opacity(scheme == .dark ? 0.85 : 0.30)
+                        .saturation(scheme == .dark ? 1.0 : 0.92)
+                        .opacity(scheme == .dark ? 0.85 : 0.68)
                 }
             }
             if !theme.isNormal {
@@ -47,8 +47,8 @@ struct ThemedBackground: View {
                     colors: scheme == .dark
                         ? [.black.opacity(0.50), .black.opacity(0.22),
                            .black.opacity(0.78)]
-                        : [.white.opacity(0.38), .white.opacity(0.55),
-                           .white.opacity(0.88)],
+                        : [.white.opacity(0.16), .white.opacity(0.26),
+                           .white.opacity(0.48)],
                     startPoint: .top, endPoint: .bottom)
             }
         }
@@ -62,8 +62,10 @@ struct ThemedBackground: View {
 /// tab bar. Transparent ON is clear glass like the Python
 /// UI: no material blur, just a low-opacity dark/light fill
 /// so the theme artwork shows through, with a bright rim.
-/// OFF is solid frosted glass (material blur + stronger
-/// fill). Decorative only: never intercepts taps.
+/// OFF is semi-glass: a light material blur plus a stronger
+/// fill, so background colours still show through a little
+/// like the Python UI cards. Decorative only: never
+/// intercepts taps.
 struct GlassSurface<S: InsettableShape>: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
@@ -72,7 +74,7 @@ struct GlassSurface<S: InsettableShape>: View {
     var body: some View {
         ZStack {
             if !theme.transparent {
-                shape.fill(.thinMaterial)
+                shape.fill(.ultraThinMaterial)
             }
             shape.fill(theme.surfaceFill(for: scheme))
             shape.fill(theme.surfaceTint(for: scheme))

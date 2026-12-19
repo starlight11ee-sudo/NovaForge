@@ -142,22 +142,22 @@ struct LiquidGlassTabBar: View {
 
     var body: some View {
         GeometryReader { geo in
-            let segment = (geo.size.width - 12) / 5
+            let segment = (geo.size.width - 16) / 5
             ZStack(alignment: .topLeading) {
                 // The bar itself.
                 GlassSurface(shape: Capsule())
-                    .frame(height: 64)
+                    .frame(height: 80)
                     .shadow(color: .black.opacity(
                                 scheme == .dark ? 0.45 : 0.18),
                             radius: 18, y: 8)
                 // Selected oval pill, fully inside the bar:
-                // 52 tall in the 64 bar, inset 4 from the
+                // 66 tall in the 80 bar, inset 3 from the
                 // segment edges, so it can never overflow
                 // the bar or the screen edge.
                 pill
-                    .frame(width: segment - 8, height: 52)
-                    .offset(x: 6 + segment * CGFloat(selectedIndex) + 4,
-                            y: 6)
+                    .frame(width: segment - 6, height: 66)
+                    .offset(x: 8 + segment * CGFloat(selectedIndex) + 3,
+                            y: 7)
                     .allowsHitTesting(false)
                 HStack(spacing: 0) {
                     ForEach(RootTab.allCases) { item in
@@ -167,12 +167,12 @@ struct LiquidGlassTabBar: View {
                                 selection = item
                             }
                         } label: {
-                            VStack(spacing: 3) {
+                            VStack(spacing: 4) {
                                 Image(systemName: item.icon)
-                                    .font(.system(size: 19,
+                                    .font(.system(size: 24,
                                                   weight: .semibold))
                                 Text(item.title)
-                                    .font(.caption2.weight(
+                                    .font(.footnote.weight(
                                         selection == item
                                         ? .bold : .semibold))
                                     .lineLimit(1)
@@ -181,16 +181,16 @@ struct LiquidGlassTabBar: View {
                                 selection == item
                                 ? theme.accent(for: scheme)
                                 : Color.primary.opacity(0.55))
-                            .frame(width: segment, height: 64)
+                            .frame(width: segment, height: 80)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 8)
             }
         }
-        .frame(height: 64)
+        .frame(height: 80)
     }
 
     private var pill: some View {
@@ -297,7 +297,7 @@ struct Page<Content: View>: View {
                 content()
             }
             .padding(.horizontal, 16).padding(.top, 8)
-            .padding(.bottom, model.status == .idle ? 120 : 208)
+            .padding(.bottom, model.status == .idle ? 142 : 230)
         }
         .scrollContentBackground(.hidden)
     }

@@ -58,7 +58,7 @@ struct TunnelCard: View {
                     Text(error).font(.footnote).foregroundStyle(.red)
                 }
                 Button("Connect to phone") { model.connectPhone() }
-                    .buttonStyle(GhostButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle())
                     .disabled(model.busy)
                 DisclosureGroup("WireGuard config (import once)",
                                 isExpanded: $showConfig) {

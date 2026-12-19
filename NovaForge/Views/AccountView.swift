@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Account page like the Python UI: numbered steps 1 Pair,
-/// 2 Apple ID, 3 Phone link, then appearance (Automatic /
+/// 2 Apple ID, 3 Phone link, then appearance (System /
 /// Light / Dark), the theme picker, transparent glass and
 /// the custom color picker. No revoke button.
 struct AccountView: View {
@@ -55,7 +55,7 @@ struct AccountView: View {
                     Toggle("Transparent", isOn: $theme.transparent)
                         .font(.subheadline)
                         .foregroundStyle(.primary)
-                    Text("Cards, buttons, dock and tab bar turn clear glass and the theme artwork shows through, like the Python UI.")
+                    Text("On: clear glass, artwork shows through. Off: semi-glass, background colours still show a little, like the Python UI.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
@@ -91,12 +91,12 @@ struct AccountView: View {
     }
 }
 
-/// Automatic / Light / Dark selector: a frosted glass
+/// System / Light / Dark selector: a frosted glass
 /// track with a sliding glass lens pill on the chosen
 /// mode, like the bottom tab bar. The lens is a plain
 /// offset view behind the segments (never hit-testable),
 /// and every segment is a full-size tap target, so a tap
-/// anywhere on Automatic / Light / Dark registers.
+/// anywhere on System / Light / Dark registers.
 struct AppearanceSelector: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme

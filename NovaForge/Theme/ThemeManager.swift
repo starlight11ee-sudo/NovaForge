@@ -1,14 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// Light / Dark / Automatic appearance, persisted. Automatic
-/// follows the system setting.
+/// System / Light / Dark appearance, persisted. System
+/// follows the device setting.
 enum AppearanceMode: String, CaseIterable, Identifiable {
     case automatic, light, dark
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .automatic: return "Automatic"
+        case .automatic: return "System"
         case .light: return "Light"
         case .dark: return "Dark"
         }
@@ -199,18 +199,17 @@ final class ThemeManager: ObservableObject {
     /// handy; prefer accentColor(for:).
     var accentColor: Color { accentColor(for: effectiveScheme) }
 
-    /// Solid primary fill: the theme/custom accent, pulled
-    /// to a strength that reads as a real button in both
-    /// modes. Pale accents (peach, ice blue) are darkened in
-    /// light mode instead of washing out across a wide
-    /// two-hue gradient; very dark accents are lifted a
-    /// touch in dark mode.
+    /// Solid primary fill: the theme/custom accent at full
+    /// strength in both modes, like the Python UI primary
+    /// button (bright accent, dark text). Only a near-white
+    /// custom color is deepened a touch in light mode so the
+    /// button never reads as white; very dark accents are
+    /// lifted a touch in dark mode.
     func primaryFill(for scheme: ColorScheme) -> Color {
         let base = accentColor(for: scheme)
         let lum = luminance(of: base)
-        if scheme == .light, lum > 0.50 {
-            return Color(UIColor(base).mixed(
-                with: .black, min(0.48, (lum - 0.42) * 1.05)))
+        if scheme == .light, lum > 0.85 {
+            return Color(UIColor(base).mixed(with: .black, 0.18))
         }
         if scheme == .dark, lum < 0.22 {
             return Color(UIColor(base).mixed(with: .white, 0.22))
@@ -230,13 +229,15 @@ final class ThemeManager: ObservableObject {
     /// fill lightened a touch at one end, deepened at the
     /// other. Never a washed two-hue sweep.
     func gradientStart(for scheme: ColorScheme) -> Color {
+        // Brighter top in light mode, like the Python UI
+        // primary button's pale-to-accent sweep.
         Color(UIColor(primaryFill(for: scheme))
-            .mixed(with: .white, 0.14))
+            .mixed(with: .white, scheme == .light ? 0.38 : 0.14))
     }
 
     func gradientEnd(for scheme: ColorScheme) -> Color {
         Color(UIColor(primaryFill(for: scheme))
-            .mixed(with: .black, 0.14))
+            .mixed(with: .black, scheme == .light ? 0.08 : 0.14))
     }
 
     /// Underline / progress glow tone (Python --gold).
@@ -299,16 +300,19 @@ final class ThemeManager: ObservableObject {
     /// clear Python-style glass: no blur, just this
     /// low-opacity fill, so the artwork shows through while
     /// text stays readable over the shaded background.
-    /// OFF lays a stronger fill over frosted material.
+    /// OFF is semi-glass too (stronger fill over a light
+    /// material blur): the background colours still show
+    /// through a little, like the Python UI cards, instead
+    /// of solid opaque.
     func surfaceFill(for scheme: ColorScheme) -> Color {
         if transparent {
             return scheme == .dark
-                ? Color.black.opacity(0.32)
-                : Color.white.opacity(0.28)
+                ? Color.black.opacity(0.42)
+                : Color.white.opacity(0.38)
         }
         return scheme == .dark
-            ? Color.black.opacity(0.42)
-            : Color.white.opacity(0.58)
+            ? Color.black.opacity(0.52)
+            : Color.white.opacity(0.55)
     }
 
     /// Theme tint mixed into the glass, stronger when
@@ -323,12 +327,12 @@ final class ThemeManager: ObservableObject {
     func fieldFill(for scheme: ColorScheme) -> Color {
         if transparent {
             return scheme == .dark
-                ? Color.black.opacity(0.38)
-                : Color.white.opacity(0.45)
+                ? Color.black.opacity(0.48)
+                : Color.white.opacity(0.50)
         }
         return scheme == .dark
-            ? Color.white.opacity(0.10)
-            : Color.white.opacity(0.75)
+            ? Color.white.opacity(0.12)
+            : Color.white.opacity(0.65)
     }
 
     /// Bright rim for glass surfaces, like the edge light on
