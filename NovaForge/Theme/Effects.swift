@@ -207,39 +207,6 @@ private struct FxRenderer {
         }
     }
 
-    /// Diagonal light-sweep band (ice / bloom / monolith
-    /// shine), gradient across its width.
-    private mutating func sweepBand(centerX: Double,
-                                    top: Double,
-                                    width: Double,
-                                    height: Double,
-                                    skew: Double,
-                                    color: Color,
-                                    alpha: Double) {
-        let a = alpha * alphaScale
-        guard a > 0.003 else { return }
-        var path = Path()
-        path.move(to: CGPoint(x: centerX - width / 2 + skew,
-                              y: top))
-        path.addLine(to: CGPoint(x: centerX + width / 2 + skew,
-                                 y: top))
-        path.addLine(to: CGPoint(x: centerX + width / 2 - skew,
-                                 y: top + height))
-        path.addLine(to: CGPoint(x: centerX - width / 2 - skew,
-                                 y: top + height))
-        path.closeSubpath()
-        context.fill(
-            path,
-            with: .linearGradient(
-                Gradient(colors: [color.opacity(0),
-                                  color.opacity(a),
-                                  color.opacity(0)]),
-                startPoint: CGPoint(x: centerX - width / 2,
-                                    y: top),
-                endPoint: CGPoint(x: centerX + width / 2,
-                                  y: top)))
-    }
-
     // MARK: Shared layers
 
     /// The two drifting mist layers every Python theme has
@@ -505,19 +472,9 @@ private struct FxRenderer {
                                 blue: 210 / 255))
     }
 
-    /// Glacier: snowfall, ice sparkles, wind streaks
-    /// and a slow light sweep.
+    /// Glacier: snowfall, ice sparkles and wind
+    /// streaks.
     private mutating func drawGlacier() {
-        let p = cycle(12, 0)
-        if p > 0.4 {
-            let q = (p - 0.4) / 0.6
-            sweepBand(centerX: w * (-0.26 + 1.80 * q),
-                      top: h * 0.48, width: w * 0.38,
-                      height: h * 0.52, skew: h * 0.08,
-                      color: Color(red: 190 / 255,
-                                   green: 230 / 255, blue: 1),
-                      alpha: 0.20)
-        }
         var rng = SeededRandom(seed: 505)
         for _ in 0..<22 {
             let x0 = rng.range(0, 1) * w
@@ -564,8 +521,8 @@ private struct FxRenderer {
         }
     }
 
-    /// Monolith: water ripples, sea fog, spray, glass
-    /// shine and a breathing wave glow.
+    /// Monolith: water ripples, sea fog, spray and a
+    /// breathing wave glow.
     private mutating func drawMonolith() {
         let glowPulse = pulse(12, 0)
         blob(center: CGPoint(x: w * 0.41, y: h * 0.43),
@@ -574,14 +531,6 @@ private struct FxRenderer {
              color: Color(red: 140 / 255, green: 195 / 255,
                           blue: 240 / 255),
              alpha: 0.38 * (0.25 + 0.60 * glowPulse))
-        let shine = cycle(8, 0)
-        if shine > 0.35 {
-            let q = (shine - 0.35) / 0.65
-            sweepBand(centerX: w * (0.62 - 0.42 * q),
-                      top: h * 0.09, width: w * 0.10,
-                      height: h * 0.58, skew: h * 0.05,
-                      color: whiteish, alpha: 0.34)
-        }
         var rng = SeededRandom(seed: 606)
         var ripples: [(x: Double, y: Double, width: Double,
                        duration: Double, phase: Double)] = []
@@ -646,19 +595,9 @@ private struct FxRenderer {
         }
     }
 
-    /// Bloom: rising bokeh orbs, fireflies, coloured
-    /// twinkles and a soft light sweep.
+    /// Bloom: rising bokeh orbs, fireflies and
+    /// coloured twinkles.
     private mutating func drawBloom() {
-        let p = cycle(15, 0)
-        if p > 0.4 {
-            let q = (p - 0.4) / 0.6
-            sweepBand(centerX: w * (-0.30 + 1.85 * q),
-                      top: 0, width: w * 0.40, height: h,
-                      skew: h * 0.10,
-                      color: Color(red: 210 / 255,
-                                   green: 180 / 255, blue: 1),
-                      alpha: 0.16)
-        }
         let orbColors = [
             Color(red: 120 / 255, green: 225 / 255,
                   blue: 235 / 255),

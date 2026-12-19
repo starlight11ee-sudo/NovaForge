@@ -72,20 +72,20 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIcon-Nova</key>
+			<key>AppIcon-Portal</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIcon-Nova</string>
+					<string>AppIcon-Portal</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIcon-Hammer</key>
+			<key>AppIcon-Phoenix</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIcon-Hammer</string>
+					<string>AppIcon-Phoenix</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
@@ -150,20 +150,20 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIcon-Nova</key>
+			<key>AppIcon-Portal</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIcon-Nova</string>
+					<string>AppIcon-Portal</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIcon-Hammer</key>
+			<key>AppIcon-Phoenix</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIcon-Hammer</string>
+					<string>AppIcon-Phoenix</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>

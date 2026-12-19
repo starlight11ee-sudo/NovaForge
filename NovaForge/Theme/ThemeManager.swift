@@ -184,15 +184,21 @@ final class ThemeManager: ObservableObject {
     var logoImage: UIImage? { palette?.bgImage }
 
     /// Currently selected app icon (alternate icon name;
-    /// nil is the primary Anvil icon). Shared state so the
+    /// nil is the primary Nova icon). Shared state so the
     /// header logo in the Normal look updates the moment
     /// the icon is switched in Account.
     @Published var alternateIconName: String? =
         UIApplication.shared.alternateIconName
 
-    /// Bundled image of the selected app icon.
+    /// Bundled image of the selected app icon. An
+    /// alternate name from an older build that no longer
+    /// exists falls back to the primary Nova icon.
     var appIconImage: UIImage? {
-        UIImage(named: alternateIconName ?? "AppIcon")
+        if let alternateIconName,
+           let image = UIImage(named: alternateIconName) {
+            return image
+        }
+        return UIImage(named: "AppIcon")
     }
 
     /// Re-read the icon iOS actually has set.

@@ -517,15 +517,14 @@ struct NormalChip: View {
     }
 }
 
-/// App icon picker: eight bundled designs. Anvil is the
+/// App icon picker: eight bundled designs. Nova is the
 /// primary icon; the other seven are alternate icons
 /// declared in Info.plist (CFBundleAlternateIcons) with
 /// loose PNGs in the bundle. Tapping one asks iOS to
 /// switch; iOS shows its own confirmation prompt.
 struct AppIconCard: View {
     @EnvironmentObject var theme: ThemeManager
-    @State private var current: String? =
-        UIApplication.shared.alternateIconName
+    @State private var current: String? = nil
     @State private var errorText: String?
 
     private struct Choice: Identifiable {
@@ -537,15 +536,24 @@ struct AppIconCard: View {
     }
 
     private let choices: [Choice] = [
-        Choice(name: "Anvil", alternate: nil),
-        Choice(name: "Orbit", alternate: "AppIcon-Orbit"),
-        Choice(name: "Nova", alternate: "AppIcon-Nova"),
-        Choice(name: "Hammer", alternate: "AppIcon-Hammer"),
+        Choice(name: "Glacier", alternate: "AppIcon-Glacier"),
+        Choice(name: "Nova", alternate: nil),
+        Choice(name: "Portal", alternate: "AppIcon-Portal"),
+        Choice(name: "Phoenix", alternate: "AppIcon-Phoenix"),
         Choice(name: "Emerald", alternate: "AppIcon-Emerald"),
         Choice(name: "Crimson", alternate: "AppIcon-Crimson"),
         Choice(name: "Saturn", alternate: "AppIcon-Saturn"),
-        Choice(name: "Glacier", alternate: "AppIcon-Glacier"),
+        Choice(name: "Orbit", alternate: "AppIcon-Orbit"),
     ]
+
+    /// Alternate names from older builds that no longer
+    /// exist map back to the primary Nova icon, so the
+    /// grid never shows a blank or unselected state.
+    private func normalized(_ name: String?) -> String? {
+        guard let name else { return nil }
+        return choices.contains { $0.alternate == name }
+            ? name : nil
+    }
 
     var body: some View {
         Card {
@@ -593,7 +601,8 @@ struct AppIconCard: View {
             }
         }
         .onAppear {
-            current = UIApplication.shared.alternateIconName
+            current = normalized(
+                UIApplication.shared.alternateIconName)
             theme.refreshAlternateIcon()
         }
     }
@@ -622,7 +631,11 @@ struct AppIconCard: View {
     }
 
     private func select(_ choice: Choice) {
-        guard current != choice.alternate else { return }
+        // Also allow re-selecting Nova when iOS still holds
+        // an alternate name from an older build.
+        guard current != choice.alternate
+            || UIApplication.shared.alternateIconName
+                != choice.alternate else { return }
         guard UIApplication.shared.supportsAlternateIcons else {
             errorText = "This device does not support "
                 + "changing the app icon."
@@ -635,8 +648,8 @@ struct AppIconCard: View {
                 if let error {
                     errorText = "Could not change the icon: "
                         + error.localizedDescription
-                    current =
-                        UIApplication.shared.alternateIconName
+                    current = normalized(
+                        UIApplication.shared.alternateIconName)
                     theme.refreshAlternateIcon()
                 } else {
                     current = choice.alternate
