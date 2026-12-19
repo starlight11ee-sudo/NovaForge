@@ -1,52 +1,57 @@
 import SwiftUI
+import UIKit
 
-enum AppearanceMode: String, CaseIterable, Identifiable {
-    case system, dark, light
-    var id: String { rawValue }
-    var title: String {
-        switch self { case .system: return "System"; case .dark: return "Dark"; case .light: return "Light" }
-    }
-    var icon: String {
-        switch self { case .system: return "circle.lefthalf.filled"; case .dark: return "moon.fill"; case .light: return "sun.max.fill" }
-    }
-    var scheme: ColorScheme? {
-        switch self { case .system: return nil; case .dark: return .dark; case .light: return .light }
-    }
-}
-
+/// NovaForge always uses the dark nebula look of the original
+/// Python UI. The only customization is the accent color, chosen
+/// with a color picker on the Account page and persisted here.
 final class ThemeManager: ObservableObject {
-    @Published var mode: AppearanceMode { didSet { UserDefaults.standard.set(mode.rawValue, forKey: "cs.mode") } }
-    @Published var paletteID: String { didSet { UserDefaults.standard.set(paletteID, forKey: "cs.palette") } }
+    @Published var accentColor: Color {
+        didSet { Self.save(accentColor) }
+    }
 
     init() {
         let d = UserDefaults.standard
-        mode = AppearanceMode(rawValue: d.string(forKey: "cs.mode") ?? "") ?? .system
-        paletteID = d.string(forKey: "cs.palette") ?? "portal"
+        if d.object(forKey: "novaforge.accent.r") != nil {
+            accentColor = Color(
+                red: d.double(forKey: "novaforge.accent.r"),
+                green: d.double(forKey: "novaforge.accent.g"),
+                blue: d.double(forKey: "novaforge.accent.b"))
+        } else {
+            // Mint, like the step numbers in the Python UI.
+            accentColor = Color(red: 0.49, green: 1.0, blue: 0.75)
+        }
     }
 
-    var palette: Palette { Palette.all.first { $0.id == paletteID } ?? Palette.all[0] }
-
-    /// The scheme actually on screen (used for the root tint, where no environment is available yet).
-    var effectiveScheme: ColorScheme {
-        mode.scheme ?? (UITraitCollection.current.userInterfaceStyle == .dark ? .dark : .light)
+    private static func save(_ color: Color) {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
+        let d = UserDefaults.standard
+        d.set(Double(r), forKey: "novaforge.accent.r")
+        d.set(Double(g), forKey: "novaforge.accent.g")
+        d.set(Double(b), forKey: "novaforge.accent.b")
     }
 
-    /// Dark: the pale palette accent. Light: the same hue pulled darker so text stays readable on white.
-    func accent(for scheme: ColorScheme) -> Color {
-        let base = UIColor(hex: palette.act)
-        return scheme == .dark ? Color(uiColor: base)
-                               : Color(uiColor: base.mixed(with: UIColor(hex: palette.ink), 0.62))
+    func resetAccent() {
+        accentColor = Color(red: 0.49, green: 1.0, blue: 0.75)
     }
 
-    /// Fill for primary buttons and the text drawn on it.
-    func buttonFill(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(uiColor: UIColor(hex: palette.act))
-                        : Color(uiColor: UIColor(hex: palette.act).mixed(with: UIColor(hex: palette.ink), 0.5))
-    }
+    /// Fixed nebula artwork; there are no selectable themes.
+    var backgroundImage: UIImage? { ArtStore.background("nebula") }
+
+    // Kept for existing call sites; the app is always dark.
+    func accent(for scheme: ColorScheme) -> Color { accentColor }
+
+    func buttonFill(for scheme: ColorScheme) -> Color { accentColor }
+
+    /// Dark text on a light accent, white text on a dark one.
     func buttonText(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(uiColor: UIColor(hex: palette.ink)) : .white
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(accentColor).getRed(&r, green: &g, blue: &b, alpha: &a)
+        let luminance = 0.299 * r + 0.587 * g + 0.114 * b
+        return luminance > 0.55 ? Color.black.opacity(0.85) : .white
     }
+
     func secondary(for scheme: ColorScheme) -> Color {
-        Color(uiColor: UIColor(hex: palette.a2).mixed(with: scheme == .dark ? .white : UIColor(hex: palette.ink), 0.35))
+        accentColor.opacity(0.75)
     }
 }

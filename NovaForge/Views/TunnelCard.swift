@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// NovaForge tunnel + device link status. The tunnel itself is the
-/// WireGuard loopback: start the server here, turn the tunnel on in
-/// the WireGuard app (import the config below once), then Connect.
+/// Account step 3: Phone link (Python UI layout). The tunnel
+/// server starts by itself when connecting; there is no manual
+/// start/stop button. The WireGuard tunnel is turned on in the
+/// WireGuard app (import the config below once).
 struct TunnelCard: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
@@ -23,48 +24,53 @@ struct TunnelCard: View {
         }
     }
 
+    private var statusText: String {
+        if model.deviceConnected {
+            return "Connected to the phone. You can turn Mobile Data ON now."
+        }
+        if model.tunnelConnected {
+            return "Tunnel is on. Tap Connect to phone."
+        }
+        return "Turn Mobile Data OFF, keep Wi-Fi on, turn the tunnel on in the WireGuard app, then tap Connect to phone."
+    }
+
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("NovaForge tunnel").font(.headline)
-                    Spacer()
-                    if model.tunnelConnected {
-                        Image(systemName: "checkmark.seal.fill")
-                            .foregroundStyle(.green)
-                    }
-                }
-                Text(model.tunnelConnected
-                     ? "Tunnel connected."
-                     : "Tunnel not connected. Start the server, then turn the tunnel on in the WireGuard app.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                StepHeader(title: "Phone link",
+                           pill: model.deviceConnected ? "Linked" : "Pending",
+                           done: model.deviceConnected)
+                Text(statusText)
+                    .font(.footnote).foregroundStyle(.white.opacity(0.75))
                 if let error = wg.lastError {
                     Text(error).font(.footnote).foregroundStyle(.red)
                 }
-                if wg.isRunning {
-                    Text("Server running · \(wg.packets) packet(s)")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Button("Stop tunnel server") { wg.stop(); model.refreshTunnelStatus() }
-                        .buttonStyle(GhostButtonStyle())
-                } else {
-                    Button("Start tunnel server") { _ = wg.start(); model.refreshTunnelStatus() }
-                        .buttonStyle(PrimaryButtonStyle())
-                }
-                Button(model.deviceConnected ? "Connected to Phone" : "Connect to Phone") {
-                    model.connectPhone()
-                }
-                .buttonStyle(GhostButtonStyle()).disabled(model.busy)
-                DisclosureGroup("WireGuard config (import once)", isExpanded: $showConfig) {
-                    Text(WGLoop.clientConfig)
-                        .font(.system(.caption2, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if let configFile {
-                        ShareLink(item: configFile) {
-                            Label("Share NovaForge.conf", systemImage: "square.and.arrow.up")
-                        }.buttonStyle(GhostButtonStyle())
+                Button("Connect to phone") { model.connectPhone() }
+                    .buttonStyle(GhostButtonStyle())
+                    .disabled(model.busy)
+                DisclosureGroup("WireGuard config (import once)",
+                                isExpanded: $showConfig) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Adds the loopback tunnel to the WireGuard app in one step. Pick WireGuard in the share sheet, then turn the tunnel on.")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.65))
+                        Text(WGLoop.clientConfig)
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if let configFile {
+                            ShareLink(item: configFile) {
+                                Label("Share NovaForge.conf",
+                                      systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(GhostButtonStyle())
+                        }
                     }
-                }.font(.footnote)
+                    .padding(.top, 8)
+                }
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.85))
             }
         }
         .onAppear {

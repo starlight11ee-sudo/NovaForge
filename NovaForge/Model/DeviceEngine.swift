@@ -148,9 +148,7 @@ final class DeviceEngine {
         } catch let e as PortalError where e.code == Portal.certsFull {
             throw EngineError.message(
                 "This team already has the most development "
-                + "certificates Apple allows (code 7460). Use "
-                + "\"Revoke development certificates\" on the Account "
-                + "or App IDs tab to free a slot, then sign again.")
+                + "certificates Apple allows (code 7460).")
         }
         let key = try SigningKey.loadOrCreate()
 

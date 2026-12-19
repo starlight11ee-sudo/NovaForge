@@ -16,8 +16,8 @@ struct NovaForgeApp: App {
             RootView()
                 .environmentObject(theme)
                 .environmentObject(model)
-                .preferredColorScheme(theme.mode.scheme)   // nil = follow system
-                .tint(theme.accent(for: theme.effectiveScheme))
+                .preferredColorScheme(.dark)
+                .tint(theme.accentColor)
         }
     }
 }

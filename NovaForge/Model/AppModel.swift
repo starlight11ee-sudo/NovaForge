@@ -16,10 +16,12 @@ final class AppModel: ObservableObject {
     @Published var tunnelConnected = false
     @Published var deviceConnected = false
     /// True after Apple refuses a new development certificate because
-    /// the team already holds the maximum (code 7460). The UI then
-    /// offers "Revoke development certificates" so the user can free
-    /// a slot deliberately instead of being stuck at the error.
+    /// the team already holds the maximum (code 7460): another
+    /// tool's certificate is blocking NovaForge.
     @Published var certificatesFull = false
+    /// Drives the automatic revoke prompt in RootView. It appears
+    /// by itself on code 7460; there is no revoke button in the UI.
+    @Published var showRevokePrompt = false
     let pairing = PairingService()
     let apple = AppleLoginService()
     let engine = DeviceEngine()
@@ -51,6 +53,7 @@ final class AppModel: ObservableObject {
                 append(.bad, "Error: \(text)")
                 if text.contains("7460") {
                     certificatesFull = true
+                    showRevokePrompt = true
                 }
             }
             UIApplication.shared.isIdleTimerDisabled = false
@@ -107,18 +110,20 @@ final class AppModel: ObservableObject {
                 let info = try? DER.certInfo(cert.der)
                 let exp = info.map { Date(timeIntervalSince1970: TimeInterval($0.notAfter)).formatted(date: .abbreviated, time: .omitted) } ?? "?"
                 certificatesFull = false
+                showRevokePrompt = false
                 append(.ok, "Development certificate ready: serial \(cert.serial.prefix(12)), expires \(exp)")
             } catch let e as PortalError where e.code == Portal.certsFull {
                 certificatesFull = true
-                throw PortalError(message: "This team already has the most development certificates Apple allows (code 7460). Use \"Revoke development certificates\" to free a slot, then try again.", code: e.code)
+                showRevokePrompt = true
+                throw PortalError(message: "This team already has the most development certificates Apple allows (code 7460).", code: e.code)
             }
         }
     }
 
     /// Revokes every development certificate on the team, then creates
-    /// NovaForge's own. Only ever called from the explicit revoke
-    /// button after the user confirms: apps signed with the revoked
-    /// certificates will stop working until they are re-signed.
+    /// NovaForge's own. Only ever called after the user confirms the
+    /// automatic prompt: apps signed with the revoked certificates
+    /// will stop working until they are re-signed.
     func revokeCertificates() {
         run("Revoking certificates") { [self] in
             let portal = try await apple.portal()
@@ -137,6 +142,7 @@ final class AppModel: ObservableObject {
                 append(.info, "Revoked certificate \(serial.prefix(12))")
             }
             certificatesFull = false
+            showRevokePrompt = false
             let cert = try await portal.certificate(team: team.id)
             let info = try? DER.certInfo(cert.der)
             let exp = info.map { Date(timeIntervalSince1970: TimeInterval($0.notAfter)).formatted(date: .abbreviated, time: .omitted) } ?? "?"
@@ -150,8 +156,9 @@ final class AppModel: ObservableObject {
                 ipa: ipa, options: o, apple: apple,
                 record: pairing.record, log: sink, progress: prog)
             // Signing worked, so the certificate in use is
-            // NovaForge's own: no revoke option from here on.
+            // NovaForge's own: no revoke prompt from here on.
             certificatesFull = false
+            showRevokePrompt = false
         }
     }
 

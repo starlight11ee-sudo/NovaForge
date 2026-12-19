@@ -25,17 +25,6 @@ struct SignView: View {
                     Toggle("Keep IPA after install", isOn: $opts.keep)
                 }.font(.subheadline)
             }
-            if model.certificatesFull {
-                Card {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Another tool's certificate is blocking signing")
-                            .font(.headline)
-                        Text("Apple will not issue NovaForge a certificate because this team already holds the maximum (code 7460). Revoke the existing certificates to free a slot, then sign again.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                        CertificateRevokeButton()
-                    }
-                }
-            }
             Button("Sign & Install") { if let ipa { model.sign(ipa, opts) } }
                 .buttonStyle(PrimaryButtonStyle()).disabled(ipa == nil || model.busy)
         }

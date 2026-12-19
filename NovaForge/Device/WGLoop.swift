@@ -246,8 +246,10 @@ public final class WGLoop: ObservableObject {
 
     // MARK: - UDP socket (127.0.0.1:51820)
 
-    /// True when the loopback is listening. False (lastError says why)
-    /// when the port is taken, e.g. SideStore itself is running it.
+    /// True when the loopback is listening. If the port is already
+    /// taken, our own server (or the same loopback from another
+    /// tool) is already holding it, so that counts as running and
+    /// is not shown as an error.
     @discardableResult
     public func start() -> Bool {
         if isRunning { return true }
@@ -267,10 +269,18 @@ public final class WGLoop: ObservableObject {
             }
         }
         guard bindResult == 0 else {
-            lastError = "cannot listen on \(Self.bindHost):\(Self.bindPort): "
-                + String(cString: strerror(errno))
-            onLog?("wg: \(lastError ?? "")")
+            let bindError = errno
             close(fd)
+            if bindError == EADDRINUSE {
+                isRunning = true
+                lastError = nil
+                onLog?("wg: loopback already listening on "
+                       + "\(Self.bindHost):\(Self.bindPort)")
+                return true
+            }
+            lastError = "cannot listen on \(Self.bindHost):\(Self.bindPort): "
+                + String(cString: strerror(bindError))
+            onLog?("wg: \(lastError ?? "")")
             return false
         }
         var timeout = timeval(tv_sec: 0, tv_usec: 500_000)
