@@ -269,7 +269,10 @@ public final class DeviceSession {
             }
             stateLock.unlock()
             NovaLog.log("device: RSD lists \(handshake.services.count) "
-                        + "services")
+                        + "services; afc="
+                        + "\(handshake.services.keys.contains { $0.contains("afc") })"
+                        + " install="
+                        + "\(handshake.services.keys.contains { $0.contains("installation_proxy") })")
         } catch let error as DeviceSessionError {
             opened.close()
             throw error
@@ -566,9 +569,15 @@ public final class DeviceSession {
 private enum DeviceServiceNames {
     static let lockdown = ["com.apple.mobile.lockdown.remote.trusted",
                            "com.apple.mobile.lockdown.remote.untrusted"]
-    static let afc = ["com.apple.afc.shim.remote"]
-    static let install = ["com.apple.mobile.installation_proxy.shim.remote"]
-    static let misagent = ["com.apple.misagent.shim.remote"]
+    static let afc = ["com.apple.afc.shim.remote",
+                      "com.apple.afc.remote", "com.apple.afc"]
+    static let install = [
+        "com.apple.mobile.installation_proxy.shim.remote",
+        "com.apple.mobile.installation_proxy.remote",
+        "com.apple.mobile.installation_proxy"]
+    static let misagent = ["com.apple.misagent.shim.remote",
+                           "com.apple.misagent.remote",
+                           "com.apple.misagent"]
 }
 
 /// A connected tunnel plus its RSD service map, captured at the start

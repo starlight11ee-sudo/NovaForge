@@ -671,8 +671,13 @@ public final class RemoteXPCConnection {
         }
         var services: [String: UInt16] = [:]
         for (name, entry) in listed {
-            if let port = entry["Port"]?.int64Value,
-               port > 0 && port < 65536 {
+            // The device sends Port as a string ("59236"), not a
+            // number; accept both or every service is dropped and
+            // install fails with "does not offer com.apple.afc...".
+            let raw = entry["Port"]
+            let port = raw?.int64Value
+                ?? raw?.stringValue.flatMap { Int64($0) }
+            if let port, port > 0 && port < 65536 {
                 services[name] = UInt16(port)
             }
         }
