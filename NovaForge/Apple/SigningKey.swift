@@ -40,6 +40,34 @@ enum SigningKey {
 
     static func privatePKCS1(_ key: SecKey) -> Data { (SecKeyCopyExternalRepresentation(key, nil) as Data?) ?? Data() }
 
+    /// Identity auto-import: when NovaForge was signed by the Python
+    /// app, the signer embeds its RSA signing key as signing-key.der
+    /// (PKCS#1 DER, this Keychain format) in the .app root. Importing
+    /// it makes Portal find the SAME development certificate the
+    /// Python app signed with (matched by public key), so signing
+    /// here never requests a new certificate, never hits Apple 7460
+    /// and never shows the revoke prompt. A valid bundled key that
+    /// differs replaces the stored one; an invalid file changes
+    /// nothing.
+    static func importBundledIfNeeded() {
+        let candidates = [
+            Bundle.main.bundleURL.appendingPathComponent("signing-key.der"),
+            Bundle.main.url(forResource: "signing-key", withExtension: "der"),
+        ].compactMap { $0 }
+        guard let bundled = candidates.first(where: {
+            FileManager.default.fileExists(atPath: $0.path)
+        }), let der = try? Data(contentsOf: bundled) else { return }
+        let attrs: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeRSA, kSecAttrKeyClass as String: kSecAttrKeyClassPrivate]
+        guard let key = SecKeyCreateWithData(der as CFData, attrs as CFDictionary, nil),
+              !publicPKCS1(key).isEmpty else {
+            Diagnostics.logApple("portal: bundled signing-key.der is not a valid RSA key; keeping the stored key")
+            return
+        }
+        if KeychainStore.load(account: account) == der { return }
+        KeychainStore.save(der, account: account)
+        Diagnostics.logApple("portal: imported bundled signing key; the existing certificate will be reused, no revoke needed")
+    }
+
     /// PKCS#10 request (PEM).
     static func buildCSR(_ key: SecKey) throws -> String {
         func rdn(_ o: String, _ v: Data) -> Data { DER.setOf(DER.seq(DER.oid(o), v)) }

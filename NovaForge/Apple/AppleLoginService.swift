@@ -13,6 +13,12 @@ final class AppleLoginService: ObservableObject {
     private var cachedTeam: Team?
 
     init() {
+        // Identity embedded by the Python signer (signing key + Apple
+        // session) imports before anything reads the stored identity,
+        // so this install opens paired, signed in, and on the same
+        // certificate -- no re-pairing, no re-login, no revoke prompt.
+        SigningKey.importBundledIfNeeded()
+        Account.importBundledSessionIfNeeded()
         if let a = Account.load() { account = a; phase = .signedIn(a.email) }
     }
 

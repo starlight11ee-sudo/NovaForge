@@ -44,6 +44,60 @@ struct Account {
     }
     static func delete() { KeychainStore.delete(account: "account") }
     var tokenFresh: Bool { Double(xcodeExpiryMs) > Date().timeIntervalSince1970 * 1000 + 10 * 60 * 1000 }
+
+    /// Identity auto-import: when NovaForge was signed by the Python
+    /// app, the signer embeds apple-session.plist in the .app root:
+    /// the account dict (same keys saved above), the anisette route
+    /// that signed in, and the anisette state files. Importing all
+    /// three opens the app already signed in, and the Xcode token
+    /// refreshes through the same anisette identity it was minted
+    /// with -- no password, no 2FA. The bundled session replaces the
+    /// stored one only when it is valid and newer (later Xcode token
+    /// expiry, or a different account, or none stored); otherwise
+    /// the stored session is kept untouched. If the imported token
+    /// later expires and refresh is refused, the normal sign-in
+    /// flow takes over -- no fake signed-in state.
+    static func importBundledSessionIfNeeded() {
+        let candidates = [
+            Bundle.main.bundleURL.appendingPathComponent("apple-session.plist"),
+            Bundle.main.url(forResource: "apple-session", withExtension: "plist"),
+        ].compactMap { $0 }
+        guard let bundled = candidates.first(where: {
+            FileManager.default.fileExists(atPath: $0.path)
+        }), let data = try? Data(contentsOf: bundled),
+              let root = PL.parse(data),
+              let d = root["account"] as? [String: Any] else { return }
+        func s(_ k: String) -> String { (d[k] as? String) ?? "" }
+        func b(_ k: String) -> Data { (d[k] as? Data) ?? Data() }
+        let incoming = Account(email: s("email"), adsid: s("adsid"), idmsToken: s("GsIdmsToken"),
+                               sessionKey: b("sk"), c: b("c"), firstName: s("firstName"),
+                               lastName: s("lastName"), xcodeToken: s("xcodeToken"),
+                               xcodeExpiryMs: (d["xcodeExpiry"] as? Int) ?? 0)
+        guard !incoming.email.isEmpty, !incoming.adsid.isEmpty,
+              !incoming.idmsToken.isEmpty, !incoming.sessionKey.isEmpty else {
+            Diagnostics.logApple("apple: bundled apple-session.plist is incomplete; keeping the stored session")
+            return
+        }
+        if let stored = Account.load(), stored.email == incoming.email,
+           stored.xcodeExpiryMs >= incoming.xcodeExpiryMs { return }
+        incoming.save()
+        if let server = root["routeServer"] as? String, !server.isEmpty {
+            UserDefaults.standard.set(server, forKey: "cs.anisette.server")
+            if let claim = root["routeClaim"] as? String, Claim(rawValue: claim) != nil {
+                UserDefaults.standard.set(claim, forKey: "cs.anisette.claim")
+            }
+        }
+        if let states = root["anisette"] as? [String: Any] {
+            for (name, value) in states {
+                guard name.hasPrefix("anisette-"), name.hasSuffix(".plist"),
+                      !name.contains("/"), let state = value as? [String: Any],
+                      (state["keychain_identifier"] as? Data)?.count == 16,
+                      !((state["adi_pb"] as? Data)?.isEmpty ?? true) else { continue }
+                AppState.write(name, PL.xml(state))
+            }
+        }
+        Diagnostics.logApple("apple: imported bundled Apple ID session; already signed in")
+    }
 }
 
 /// GrandSlam (gsa.apple.com): URL bag, SRP-6a sign-in, second factor, Xcode app token.
