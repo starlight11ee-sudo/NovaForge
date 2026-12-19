@@ -16,7 +16,10 @@ struct JITView: View {
             } else {
                 ForEach(model.apps) { app in
                     Card {
-                        HStack {
+                        HStack(spacing: 12) {
+                            AppIconView(name: app.name,
+                                        iconData: app.iconData,
+                                        size: 40)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(app.name).font(.body.weight(.semibold))
                                 Text(app.ident).font(.caption).foregroundStyle(.secondary)

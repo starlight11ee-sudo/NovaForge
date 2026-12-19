@@ -14,6 +14,22 @@ final class DeviceEngine {
 
     init() {
         wg.onLog = { line in Diagnostics.logDevice(line) }
+        // Start the loopback server at app launch, not on the
+        // Connect tap: the user turns the tunnel on inside the
+        // WireGuard app, and its handshake to 127.0.0.1:51820
+        // must be answered while NovaForge is in the background
+        // (AppModel holds KeepAlive for that window).
+        ensureTunnelServer()
+    }
+
+    /// Idempotent: starts the WireGuard loopback server if it is
+    /// not already listening.
+    func ensureTunnelServer() {
+        if wg.isRunning { return }
+        let started = wg.start()
+        Diagnostics.logDevice(
+            "wg: ensure server -> \(started ? "listening" : "failed")"
+            + (wg.lastError.map { " (\($0))" } ?? ""))
     }
 
     // MARK: - Session
@@ -26,15 +42,10 @@ final class DeviceEngine {
             throw EngineError.message(
                 "Pair this iPhone first (Account tab → Start pairing).")
         }
-        // The WireGuard tunnel needs the loopback server listening on
-        // 127.0.0.1:51820; start it here so Connect/Scan/Sign/Refresh
-        // work without a manual "Start tunnel server" tap first.
-        if !wg.isRunning {
-            _ = wg.start()
-            if let error = wg.lastError {
-                Diagnostics.logDevice("wg: \(error)")
-            }
-        }
+        // The WireGuard tunnel needs the loopback server listening
+        // on 127.0.0.1:51820. It starts at app launch; ensure it
+        // here too in case it was stopped.
+        ensureTunnelServer()
         let fresh = DeviceSession(record: record)
         try await fresh.connect()
         session = fresh
@@ -53,13 +64,35 @@ final class DeviceEngine {
 
     // MARK: - Installed apps
 
+    /// Only apps installed through pairing (development-signed):
+    /// App Store and system apps are filtered out. An app counts
+    /// when it has a provisioning profile on the phone, NovaForge
+    /// signed it before (registry), its signer is a development
+    /// certificate, or its bundle id ends in a team-id suffix.
     func scanApps(record: PairingRecord?,
                   log: @escaping LogSink) async throws -> [InstalledApp] {
         let session = try await connect(record: record)
         let apps = try await session.installedApps()
         let expiry = await profileExpiry(session: session)
+        let known = registry()
         let now = Date().timeIntervalSince1970
-        let out = apps.map { app -> InstalledApp in
+        var byProfile = 0, bySigner = 0, byRegistry = 0, bySuffix = 0
+        let mine = apps.filter { app in
+            if expiry[app.bundleID] != nil {
+                byProfile += 1; return true
+            }
+            if app.isDevelopmentSigned {
+                bySigner += 1; return true
+            }
+            if known[app.bundleID] != nil {
+                byRegistry += 1; return true
+            }
+            if Self.hasTeamIDSuffix(app.bundleID) {
+                bySuffix += 1; return true
+            }
+            return false
+        }
+        let out = mine.map { app -> InstalledApp in
             var days: Int? = nil
             if let end = expiry[app.bundleID] {
                 days = max(0, Int(((end - now) / 86400).rounded(.up)))
@@ -67,8 +100,26 @@ final class DeviceEngine {
             return InstalledApp(name: app.name, ident: app.bundleID,
                                 daysLeft: days)
         }.sorted { $0.name.lowercased() < $1.name.lowercased() }
-        log(.ok, "[ok] Found \(out.count) installed app(s)")
+        Diagnostics.logDevice(
+            "scan: \(apps.count) user app(s) on phone, "
+            + "\(out.count) development-signed shown "
+            + "(profile \(byProfile), signer \(bySigner), "
+            + "registry \(byRegistry), team suffix \(bySuffix))")
+        log(.ok, "[ok] Found \(out.count) app(s) installed "
+            + "through pairing")
         return out
+    }
+
+    /// "...TEAMID1234" ending: the shape signing tools give the
+    /// bundle ids they create for a free team.
+    private static func hasTeamIDSuffix(_ bundleID: String) -> Bool {
+        guard let dot = bundleID.lastIndex(of: ".") else {
+            return false
+        }
+        let suffix = bundleID[bundleID.index(after: dot)...]
+        return suffix.count == 10 && suffix.allSatisfy {
+            $0.isUppercase || $0.isNumber
+        }
     }
 
     /// Latest profile expiry per bundle id on the phone (unix seconds).
@@ -377,13 +428,14 @@ final class DeviceEngine {
     // MARK: - Refresh profiles
 
     /// Refreshes one installed app (and its extension App IDs).
-    func refresh(ident: String, renew: Bool,
+    /// The App ID is always renewed too; there is no toggle.
+    func refresh(ident: String,
                  apple: AppleLoginService,
                  record: PairingRecord?,
                  log: @escaping LogSink,
                  progress: @escaping Progress) async throws {
         let summary = try await refreshFlow(
-            only: ident, renew: renew, apple: apple, record: record,
+            only: ident, apple: apple, record: record,
             log: log, progress: progress)
         log(.ok, "[ok] \(summary)")
     }
@@ -393,28 +445,58 @@ final class DeviceEngine {
                     record: PairingRecord?,
                     log: @escaping LogSink,
                     progress: @escaping Progress) async throws -> String {
-        try await refreshFlow(only: nil, renew: true, apple: apple,
+        try await refreshFlow(only: nil, apple: apple,
                               record: record, log: log,
                               progress: progress)
     }
 
-    private func refreshFlow(only: String?, renew: Bool,
+    /// Same flow as the Python refresh: no re-signing, the app
+    /// keeps its data; each App ID is renewed, a fresh profile is
+    /// downloaded and installed on the phone via misagent, and
+    /// the phone's profile list is checked afterwards.
+    private func refreshFlow(only: String?,
                              apple: AppleLoginService,
                              record: PairingRecord?,
                              log: @escaping LogSink,
                              progress: @escaping Progress)
         async throws -> String {
-        progress(0.05, "Connecting to the phone")
+        func stage(_ fraction: Double, _ message: String) {
+            progress(fraction, message)
+            log(.info, message)
+            Diagnostics.logDevice("refresh: \(message)")
+        }
+        guard record != nil else {
+            throw EngineError.message(
+                "Pair this iPhone first (Account tab, step 1), "
+                + "then refresh.")
+        }
+        stage(0.05, "Connecting to the phone")
         var session = try await connect(record: record)
+        stage(0.10, "Checking Apple ID and team")
         let portal = try await apple.portal()
         let team = try await apple.team(portal)
-        if !session.udid.isEmpty {
+        let udid = session.udid.isEmpty ? (record?.peer.udid ?? "")
+                                        : session.udid
+        if !udid.isEmpty {
             try await portal.ensureDevice(
-                team: team.id, udid: session.udid,
+                team: team.id, udid: udid,
                 name: session.deviceName.isEmpty ? "iPhone"
                                                  : session.deviceName)
+        } else {
+            log(.warn, "No device UDID known; skipping device "
+                + "registration")
         }
-        _ = try await portal.certificate(team: team.id)
+        stage(0.15, "Checking the signing certificate")
+        do {
+            _ = try await portal.certificate(team: team.id)
+        } catch let e as PortalError where e.code == Portal.certsFull {
+            // Keep the 7460 in the message so the automatic
+            // revoke prompt appears, like in the sign flow.
+            throw EngineError.message(
+                "This team already has the most development "
+                + "certificates Apple allows (code 7460).")
+        }
+        stage(0.20, "Loading App IDs")
 
         var ids: [String: AppId] = [:]
         for app in try await portal.appIds(team: team.id) {
@@ -474,7 +556,7 @@ final class DeviceEngine {
                             try? await portal.addIncreasedMemory(
                                 team: team.id, app: appID!)
                         }
-                    } else if renew {
+                    } else {
                         appID = try await renewAppID(
                             portal: portal, team: team.id,
                             app: appID!, wantRAM: ram, log: log)
@@ -510,12 +592,18 @@ final class DeviceEngine {
                     + "\(Date(timeIntervalSince1970: new))")
             }
         }
+        if done == 0 && !failures.isEmpty {
+            throw EngineError.message(
+                "Refresh failed: "
+                + failures.joined(separator: "; "))
+        }
         progress(1, "Done")
         var summary = "\(done) profile(s) installed. "
             + "Next refresh within 6 days."
         if !failures.isEmpty {
             summary += " Failures: " + failures.joined(separator: "; ")
         }
+        Diagnostics.logDevice("refresh: \(summary)")
         return summary
     }
 

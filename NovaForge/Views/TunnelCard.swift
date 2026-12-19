@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// Account step 3: Phone link (Python UI layout). The tunnel
-/// server starts by itself when connecting; there is no manual
-/// start/stop button. The WireGuard tunnel is turned on in the
-/// WireGuard app (import the config below once).
+/// server starts at app launch and the link connects by itself
+/// once the tunnel is on; the Connect button stays as a manual
+/// option. The WireGuard tunnel is turned on in the WireGuard
+/// app (import the config below once).
 struct TunnelCard: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
@@ -28,10 +29,13 @@ struct TunnelCard: View {
         if model.deviceConnected {
             return "Connected to the phone. You can turn Mobile Data ON now."
         }
-        if model.tunnelConnected {
-            return "Tunnel is on. Tap Connect to phone."
+        if model.autoLinking {
+            return "Tunnel is on. Linking to the phone automatically…"
         }
-        return "Turn Mobile Data OFF, keep Wi-Fi on, turn the tunnel on in the WireGuard app, then tap Connect to phone."
+        if model.tunnelConnected {
+            return "Tunnel is on. NovaForge will link by itself, or tap Connect to phone."
+        }
+        return "Turn Mobile Data OFF, keep Wi-Fi on, and turn the tunnel on in the WireGuard app. NovaForge stays awake for the handshake and links by itself when you come back."
     }
 
     var body: some View {
@@ -41,7 +45,7 @@ struct TunnelCard: View {
                            pill: model.deviceConnected ? "Linked" : "Pending",
                            done: model.deviceConnected)
                 Text(statusText)
-                    .font(.footnote).foregroundStyle(.white.opacity(0.75))
+                    .font(.footnote).foregroundStyle(Color.primary.opacity(0.75))
                 if let error = wg.lastError {
                     Text(error).font(.footnote).foregroundStyle(.red)
                 }
@@ -53,10 +57,10 @@ struct TunnelCard: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Adds the loopback tunnel to the WireGuard app in one step. Pick WireGuard in the share sheet, then turn the tunnel on.")
                             .font(.caption)
-                            .foregroundStyle(.white.opacity(0.65))
+                            .foregroundStyle(Color.primary.opacity(0.65))
                         Text(WGLoop.clientConfig)
                             .font(.system(.caption2, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(Color.primary.opacity(0.85))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if let configFile {
@@ -70,7 +74,7 @@ struct TunnelCard: View {
                     .padding(.top, 8)
                 }
                 .font(.footnote)
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(Color.primary.opacity(0.85))
             }
         }
         .onAppear {

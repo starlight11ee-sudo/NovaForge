@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Account page like the Python UI: numbered steps 1 Pair,
-/// 2 Apple ID, 3 Phone link, then the custom color picker.
-/// No theme/appearance pickers and no revoke button.
+/// 2 Apple ID, 3 Phone link, then appearance (Automatic /
+/// Light / Dark) and the custom color picker. No revoke button.
 struct AccountView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var theme: ThemeManager
@@ -23,15 +23,22 @@ struct AccountView: View {
 
             Card {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Custom color")
+                    Text("Appearance")
                         .font(.system(size: 19, weight: .semibold,
                                       design: .serif))
-                        .foregroundStyle(.white)
-                    ColorPicker("Accent color",
+                        .foregroundStyle(.primary)
+                    Picker("Appearance", selection: $theme.appearance) {
+                        ForEach(AppearanceMode.allCases) { mode in
+                            Label(mode.title, systemImage: mode.icon)
+                                .tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    ColorPicker("Custom color",
                                 selection: $theme.accentColor,
                                 supportsOpacity: false)
                         .font(.subheadline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                     Button("Reset color") { theme.resetAccent() }
                         .buttonStyle(GhostButtonStyle())
                 }
@@ -103,7 +110,6 @@ struct LogView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
     private func color(_ l: LogLevel) -> Color {
         switch l {

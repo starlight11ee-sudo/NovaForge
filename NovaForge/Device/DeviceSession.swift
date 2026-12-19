@@ -51,10 +51,39 @@ public struct InstalledAppInfo: Identifiable {
     public let bundleID: String
     public let name: String
     public let version: String
-    public init(bundleID: String, name: String, version: String) {
+    /// installation_proxy SignerIdentity, e.g. "Apple Development:
+    /// name (TEAMID)" for development-signed apps, "Apple iPhone
+    /// OS Application Signing" for App Store apps.
+    public let signerIdentity: String
+    /// installation_proxy ProfileValidated flag.
+    public let profileValidated: Bool
+    /// Team id from the app's entitlements, when present.
+    public let teamID: String
+    public init(bundleID: String, name: String, version: String,
+                signerIdentity: String = "",
+                profileValidated: Bool = false,
+                teamID: String = "") {
         self.bundleID = bundleID
         self.name = name
         self.version = version
+        self.signerIdentity = signerIdentity
+        self.profileValidated = profileValidated
+        self.teamID = teamID
+    }
+
+    /// Development-signed (installed through pairing / a signing
+    /// tool), as opposed to an App Store app.
+    public var isDevelopmentSigned: Bool {
+        let signer = signerIdentity
+        if signer.contains("Apple Development")
+            || signer.contains("iPhone Developer")
+            || signer.contains("Development:") {
+            return true
+        }
+        // A validated provisioning profile plus a team id in the
+        // entitlements only happens for development installs.
+        return profileValidated && !teamID.isEmpty
+            && !signer.contains("Application Signing")
     }
 }
 
@@ -397,9 +426,27 @@ public final class DeviceSession {
                     if version.isEmpty {
                         version = Plist.string(app, "CFBundleVersion")
                     }
-                    apps.append(InstalledAppInfo(bundleID: bundleID,
-                                                 name: name,
-                                                 version: version))
+                    let entitlements = Plist.dict(app, "Entitlements")
+                        ?? [:]
+                    var teamID = Plist.string(
+                        entitlements,
+                        "com.apple.developer.team-identifier")
+                    if teamID.isEmpty {
+                        let appIdentifier = Plist.string(
+                            entitlements, "application-identifier")
+                        if let dot = appIdentifier.firstIndex(of: ".") {
+                            teamID = String(
+                                appIdentifier[..<dot])
+                        }
+                    }
+                    apps.append(InstalledAppInfo(
+                        bundleID: bundleID, name: name,
+                        version: version,
+                        signerIdentity: Plist.string(
+                            app, "SignerIdentity"),
+                        profileValidated: Plist.bool(
+                            app, "ProfileValidated"),
+                        teamID: teamID))
                 }
             }
             if let failure = reply["Error"] {

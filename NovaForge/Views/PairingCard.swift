@@ -4,6 +4,7 @@ import SwiftUI
 struct PairingCard: View {
     @ObservedObject var pairing: PairingService
     @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
     @State private var showLog = false
 
     private var isRunning: Bool {
@@ -43,11 +44,11 @@ struct PairingCard: View {
                         Text(pairing.logLines.suffix(30)
                                 .joined(separator: "\n"))
                             .font(.system(.caption2, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.8))
+                            .foregroundStyle(Color.primary.opacity(0.8))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Color.primary.opacity(0.85))
                 }
             }
         }
@@ -57,9 +58,9 @@ struct PairingCard: View {
         switch pairing.phase {
         case .idle:
             Text("Developer Mode › Pair with NovaForge")
-                .font(.footnote).foregroundStyle(.white.opacity(0.75))
+                .font(.footnote).foregroundStyle(Color.primary.opacity(0.75))
             Text("Needs Wi-Fi and Developer Mode on. After you tap Start, a small floating window (Picture in Picture) shows the steps and the code over Settings.")
-                .font(.footnote).foregroundStyle(.white.opacity(0.65))
+                .font(.footnote).foregroundStyle(Color.primary.opacity(0.65))
             Button("Start (PiP)") { pairing.start() }
                 .buttonStyle(PrimaryButtonStyle())
 
@@ -69,30 +70,30 @@ struct PairingCard: View {
                 Text("Wrong code. \(left) \(left == 1 ? "try" : "tries") left.")
                     .font(.footnote).foregroundStyle(.orange)
             }
-            ProgressView().tint(theme.accentColor)
+            ProgressView().tint(theme.accent(for: scheme))
                 .frame(maxWidth: .infinity)
             Button("Stop") { pairing.cancel() }
                 .buttonStyle(GhostButtonStyle())
 
         case .connected:
             Label("Settings connected…", systemImage: "link")
-                .font(.footnote).foregroundStyle(.white)
-            ProgressView().tint(theme.accentColor)
+                .font(.footnote).foregroundStyle(.primary)
+            ProgressView().tint(theme.accent(for: scheme))
                 .frame(maxWidth: .infinity)
             Button("Stop") { pairing.cancel() }
                 .buttonStyle(GhostButtonStyle())
 
         case .code(let code, let attempt):
             Text("Type this code on the iPhone")
-                .font(.footnote).foregroundStyle(.white.opacity(0.75))
+                .font(.footnote).foregroundStyle(Color.primary.opacity(0.75))
             Text(code)
                 .font(.system(size: 44, weight: .bold, design: .monospaced))
                 .tracking(6)
-                .foregroundStyle(theme.accentColor)
+                .foregroundStyle(theme.accent(for: scheme))
                 .frame(maxWidth: .infinity)
                 .textSelection(.enabled)
             Text("Try \(attempt) of \(PairingService.maxTries) · also sent as a notification")
-                .font(.caption).foregroundStyle(.white.opacity(0.65))
+                .font(.caption).foregroundStyle(Color.primary.opacity(0.65))
                 .frame(maxWidth: .infinity)
             Button("Stop") { pairing.cancel() }
                 .buttonStyle(GhostButtonStyle())
@@ -101,7 +102,7 @@ struct PairingCard: View {
             HStack(spacing: 10) {
                 Text("Paired: \(name)")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(theme.accentColor)
+                    .foregroundStyle(theme.accent(for: scheme))
                 Spacer()
                 Button("Re-pair") { pairing.start() }
                     .buttonStyle(SmallPillButtonStyle())
@@ -132,11 +133,11 @@ struct PairingCard: View {
     private var steps: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("On this iPhone, open:")
-                .font(.footnote).foregroundStyle(.white.opacity(0.75))
+                .font(.footnote).foregroundStyle(Color.primary.opacity(0.75))
             Text("Settings › Privacy & Security › Developer Mode › Pair with NovaForge")
-                .font(.footnote.weight(.semibold)).foregroundStyle(.white)
+                .font(.footnote.weight(.semibold)).foregroundStyle(.primary)
             Text("Allow Local Network and Notifications when asked. Keep the Developer Mode page open.")
-                .font(.caption).foregroundStyle(.white.opacity(0.65))
+                .font(.caption).foregroundStyle(Color.primary.opacity(0.65))
         }
     }
 }

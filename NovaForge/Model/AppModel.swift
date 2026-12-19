@@ -15,6 +15,8 @@ final class AppModel: ObservableObject {
     @Published var appIDs: [AppIDInfo] = []
     @Published var tunnelConnected = false
     @Published var deviceConnected = false
+    /// True while the automatic phone link is trying to connect.
+    @Published var autoLinking = false
     /// True after Apple refuses a new development certificate because
     /// the team already holds the maximum (code 7460): another
     /// tool's certificate is blocking NovaForge.
@@ -46,6 +48,11 @@ final class AppModel: ObservableObject {
         // auto-lock would suspend the app and stall the tunnel server.
         UIApplication.shared.isIdleTimerDisabled = true
         Task {
+            // Never race the automatic phone link: both would open
+            // a device session at the same time.
+            while autoLinking {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
             do { try await work(); status = .done; message = "Done"; progress = 1 }
             catch {
                 let text = errorText(error)
@@ -58,6 +65,7 @@ final class AppModel: ObservableObject {
             }
             UIApplication.shared.isIdleTimerDisabled = false
             refreshTunnelStatus()
+            if deviceConnected { stopLinkKeepAlive() }
         }
     }
 
@@ -71,6 +79,138 @@ final class AppModel: ObservableObject {
                 "tunnel: \(result.connected ? "connected" : "not connected") (\(result.detail))")
         }
         deviceConnected = engine.isConnected
+        if linkPending && isForeground { startAutoLink() }
+    }
+
+    // MARK: - Automatic phone link
+
+    private var autoLinkTask: Task<Void, Never>?
+    private var keepAliveTask: Task<Void, Never>?
+    private var linkKeepAliveActive = false
+    private var isForeground = true
+
+    private var signedIn: Bool {
+        if case .signedIn = apple.phase { return true }
+        return false
+    }
+
+    /// Paired and signed in but not linked yet: the state where
+    /// the phone link should happen by itself.
+    private var linkPending: Bool {
+        pairing.record != nil && signedIn && !deviceConnected
+            && !engine.isConnected
+    }
+
+    func appLaunched() {
+        engine.ensureTunnelServer()
+        refreshTunnelStatus()
+        if linkPending {
+            startLinkKeepAlive()
+            startAutoLink()
+        }
+    }
+
+    func appBecameActive() {
+        isForeground = true
+        engine.ensureTunnelServer()
+        refreshTunnelStatus()
+        Diagnostics.logDevice(
+            "link: foreground, tunnel="
+            + "\(tunnelConnected), linked=\(deviceConnected), "
+            + "wg handshakes=\(engine.wg.handshakes), "
+            + "packets=\(engine.wg.packets)")
+        if linkPending { startAutoLink() }
+    }
+
+    func appWentBackground() {
+        isForeground = false
+        // The user is probably in the WireGuard app turning the
+        // tunnel on. Stay alive (silent audio) so this app's
+        // loopback server can answer the handshake; bounded to
+        // 10 minutes in startLinkKeepAlive.
+        if linkPending { startLinkKeepAlive() }
+    }
+
+    /// Retries connecting while in the foreground until linked.
+    /// Attempts only start once the tunnel is detected, so a
+    /// tunnel that is still off does not produce error noise;
+    /// the manual Connect button stays available throughout.
+    private func startAutoLink() {
+        guard autoLinkTask == nil else { return }
+        autoLinkTask = Task { [weak self] in
+            var attempt = 0
+            while let self, !Task.isCancelled {
+                if self.deviceConnected || self.engine.isConnected {
+                    self.deviceConnected = true
+                    self.stopLinkKeepAlive()
+                    break
+                }
+                if !self.linkPending { break }
+                self.refreshTunnelStatus()
+                if self.tunnelConnected && !self.busy
+                    && !self.pairing.isRunning
+                    && (self.isForeground
+                        || self.linkKeepAliveActive) {
+                    attempt += 1
+                    self.autoLinking = true
+                    Diagnostics.logDevice(
+                        "link: automatic connect attempt \(attempt)")
+                    do {
+                        let session = try await self.engine.connect(
+                            record: self.pairing.record)
+                        self.deviceConnected = true
+                        self.append(.ok, "Connected to "
+                            + "\(session.deviceName.isEmpty ? "this iPhone" : session.deviceName)"
+                            + " (\(session.serviceNames.count) services)")
+                        self.stopLinkKeepAlive()
+                        break
+                    } catch {
+                        Diagnostics.logDevice(
+                            "link: automatic connect failed: "
+                            + errorText(error))
+                    }
+                    self.autoLinking = false
+                }
+                // Sensible retry pace; WireGuard also retries its
+                // handshake every few seconds on its own.
+                let wait: UInt64 = attempt < 5 ? 4_000_000_000
+                                               : 12_000_000_000
+                try? await Task.sleep(nanoseconds: wait)
+            }
+            self?.autoLinking = false
+            self?.autoLinkTask = nil
+        }
+    }
+
+    /// Holds the silent-audio keep-alive while the phone link is
+    /// pending (at most 10 minutes) so the WireGuard handshake
+    /// is answered while NovaForge is backgrounded. Never stops
+    /// the keep-alive while pairing is using it.
+    private func startLinkKeepAlive() {
+        guard !linkKeepAliveActive, !pairing.isRunning else { return }
+        linkKeepAliveActive = true
+        KeepAlive.shared.start()
+        Diagnostics.logDevice(
+            "link: keep-alive on while phone link is pending")
+        keepAliveTask?.cancel()
+        keepAliveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 600_000_000_000)
+            guard let self, !Task.isCancelled else { return }
+            Diagnostics.logDevice(
+                "link: keep-alive timed out after 10 minutes")
+            self.stopLinkKeepAlive()
+        }
+    }
+
+    private func stopLinkKeepAlive() {
+        guard linkKeepAliveActive else { return }
+        linkKeepAliveActive = false
+        keepAliveTask?.cancel()
+        keepAliveTask = nil
+        if !pairing.isRunning {
+            KeepAlive.shared.stop()
+            Diagnostics.logDevice("link: keep-alive off")
+        }
     }
 
     func connectPhone() {
@@ -82,7 +222,8 @@ final class AppModel: ObservableObject {
 
     func scanApps() {
         run("Scanning") { [self] in
-            apps = try await engine.scanApps(record: pairing.record, log: sink)
+            apps = withIcons(try await engine.scanApps(
+                record: pairing.record, log: sink))
         }
     }
 
@@ -98,25 +239,6 @@ final class AppModel: ObservableObject {
                 return AppIDInfo(name: a.name, bundleID: a.identifier, daysLeft: days)
             }
             append(.ok, "\(ids.count) App ID(s)" + (team.free ? " of \(Portal.freeAppIDs) allowed" : ""))
-        }
-    }
-
-    func prepareCertificate() {
-        run("Checking certificate") { [self] in
-            let portal = try await apple.portal()
-            let team = try await apple.team(portal)
-            do {
-                let cert = try await portal.certificate(team: team.id)
-                let info = try? DER.certInfo(cert.der)
-                let exp = info.map { Date(timeIntervalSince1970: TimeInterval($0.notAfter)).formatted(date: .abbreviated, time: .omitted) } ?? "?"
-                certificatesFull = false
-                showRevokePrompt = false
-                append(.ok, "Development certificate ready: serial \(cert.serial.prefix(12)), expires \(exp)")
-            } catch let e as PortalError where e.code == Portal.certsFull {
-                certificatesFull = true
-                showRevokePrompt = true
-                throw PortalError(message: "This team already has the most development certificates Apple allows (code 7460).", code: e.code)
-            }
         }
     }
 
@@ -151,6 +273,7 @@ final class AppModel: ObservableObject {
     }
 
     func sign(_ ipa: URL, _ o: SignOptions) {
+        cacheIcon(fromIPA: ipa)
         run("Signing") { [self] in
             try await engine.signAndInstall(
                 ipa: ipa, options: o, apple: apple,
@@ -162,12 +285,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func refresh(_ a: InstalledApp, renew: Bool) {
+    func refresh(_ a: InstalledApp) {
         run("Refreshing") { [self] in
             try await engine.refresh(
-                ident: a.ident, renew: renew, apple: apple,
+                ident: a.ident, apple: apple,
                 record: pairing.record, log: sink, progress: prog)
-            apps = try await engine.scanApps(record: pairing.record, log: sink)
+            apps = withIcons(try await engine.scanApps(
+                record: pairing.record, log: sink))
         }
     }
 
@@ -177,12 +301,93 @@ final class AppModel: ObservableObject {
                 apple: apple, record: pairing.record,
                 log: sink, progress: prog)
             append(.ok, summary)
-            apps = try await engine.scanApps(record: pairing.record, log: sink)
+            apps = withIcons(try await engine.scanApps(
+                record: pairing.record, log: sink))
         }
     }
 
     func jit(_ a: InstalledApp) {
         run("Enabling JIT") { [self] in try engine.enableJIT(ident: a.ident) }
+    }
+
+    // MARK: - App icon cache
+
+    /// Icons come from the IPAs NovaForge signs (installation_proxy
+    /// does not hand out icon data). Cached on disk by app name and
+    /// bundle id so scanned apps show their real icon later.
+    private nonisolated var iconCacheDir: URL {
+        let dir = NovaForgePaths.home
+            .appendingPathComponent("icon-cache", isDirectory: true)
+        try? FileManager.default.createDirectory(
+            at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private nonisolated func iconFile(_ key: String) -> URL {
+        let safe = key.lowercased().map { c -> Character in
+            c.isLetter || c.isNumber || c == "." || c == "-"
+                ? c : "-"
+        }
+        return iconCacheDir
+            .appendingPathComponent(String(safe) + ".png")
+    }
+
+    func cacheIcon(fromIPA url: URL) {
+        // Reading a large IPA must not stall the UI.
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            self?.cacheIconBlocking(fromIPA: url)
+        }
+    }
+
+    private nonisolated func cacheIconBlocking(fromIPA url: URL) {
+        guard let data = IPAInspector.iconData(url: url),
+              let info = try? IPAInspector.inspect(url: url)
+        else { return }
+        var keys: [String] = []
+        if let name = info.displayName, !name.isEmpty {
+            keys.append("name-" + name)
+        }
+        if let bundleID = info.bundleID, !bundleID.isEmpty {
+            keys.append(bundleID)
+        }
+        for key in keys {
+            try? data.write(to: iconFile(key), options: [.atomic])
+        }
+        if !keys.isEmpty {
+            Diagnostics.logDevice(
+                "icon: cached \(data.count) bytes for "
+                + keys.joined(separator: ", "))
+        }
+    }
+
+    private func cachedIcon(name: String, ident: String) -> Data? {
+        for key in [ident, "name-" + name] {
+            if let data = try? Data(contentsOf: iconFile(key)),
+               !data.isEmpty {
+                return data
+            }
+        }
+        // Signed bundle ids gain a team suffix; the original id
+        // (without the last component) may be what was cached.
+        if let dot = ident.lastIndex(of: ".") {
+            let base = String(ident[..<dot])
+            if let data = try? Data(contentsOf: iconFile(base)),
+               !data.isEmpty {
+                return data
+            }
+        }
+        return nil
+    }
+
+    private func withIcons(_ list: [InstalledApp]) -> [InstalledApp] {
+        list.map { app in
+            var app = app
+            if app.iconData == nil {
+                app.iconData = cachedIcon(name: app.name,
+                                          ident: app.ident)
+            }
+            return app
+        }
     }
 
     func clearLog() { log.removeAll() }

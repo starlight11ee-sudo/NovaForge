@@ -44,6 +44,10 @@ public final class WGLoop: ObservableObject {
 
     @Published public private(set) var isRunning = false
     @Published public private(set) var packets = 0
+    /// Completed WireGuard handshakes since launch. Zero while the
+    /// tunnel is on means the handshake never reached this server
+    /// (app suspended, or the config was not imported).
+    @Published public private(set) var handshakes = 0
     @Published public private(set) var lastError: String?
 
     public var onLog: ((String) -> Void)?
@@ -53,6 +57,7 @@ public final class WGLoop: ObservableObject {
     private var sessions: [UInt32: Session] = [:]
     private var sessionOrder: [UInt32] = []
     private var socketFD: Int32 = -1
+    private var dataPacketsSeen = 0
     private let queue = DispatchQueue(label: "novaforge.wgloop")
     private var shouldRun = false
 
@@ -236,9 +241,22 @@ public final class WGLoop: ObservableObject {
     public func handle(_ msg: Data) -> Data? {
         guard let type = msg.first else { return nil }
         switch type {
-        case 1: return handleInitiation(msg)
+        case 1:
+            let response = handleInitiation(msg)
+            if response != nil {
+                DispatchQueue.main.async { self.handshakes += 1 }
+                onLog?("wg: handshake complete, tunnel peer is live")
+            } else {
+                onLog?("wg: handshake initiation not accepted "
+                       + "(\(msg.count) bytes)")
+            }
+            return response
         case 4:
             DispatchQueue.main.async { self.packets += 1 }
+            dataPacketsSeen += 1
+            if dataPacketsSeen == 1 || dataPacketsSeen % 200 == 0 {
+                onLog?("wg: tunnel data packets: \(dataPacketsSeen)")
+            }
             return handleData(msg)
         default: return nil
         }

@@ -6,15 +6,14 @@ struct AppIDsView: View {
         Page(title: "App IDs") {
             Button("Load App IDs") { model.loadAppIDs() }
                 .buttonStyle(PrimaryButtonStyle()).disabled(model.busy)
-            Button("Prepare signing certificate") { model.prepareCertificate() }
-                .buttonStyle(GhostButtonStyle()).disabled(model.busy)
             if model.appIDs.isEmpty {
-                Card { Text("Sign in first, then load your App IDs.").font(.footnote).foregroundStyle(.secondary) }
+                Card { Text("Sign in first, then load your App IDs. The signing certificate is prepared automatically when you sign.").font(.footnote).foregroundStyle(.secondary) }
             } else {
                 Card(padding: 4) {
                     VStack(spacing: 0) {
                         ForEach(model.appIDs) { id in
-                            HStack {
+                            HStack(spacing: 12) {
+                                AppIconView(name: id.name, size: 40)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(id.name).font(.body.weight(.semibold))
                                     Text(id.bundleID).font(.caption).foregroundStyle(.secondary)
@@ -30,4 +29,3 @@ struct AppIDsView: View {
         }
     }
 }
-

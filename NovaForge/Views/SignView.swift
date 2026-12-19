@@ -5,6 +5,8 @@ struct SignView: View {
     @EnvironmentObject var model: AppModel
     @State private var picking = false
     @State private var ipa: URL?
+    @State private var ipaName: String?
+    @State private var ipaIcon: Data?
     @State private var opts = SignOptions()
 
     private var ipaType: [UTType] { [UTType(filenameExtension: "ipa") ?? .data, .zip] }
@@ -13,16 +15,35 @@ struct SignView: View {
         Page(title: "Sign") {
             Card {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label(ipa?.lastPathComponent ?? "No IPA selected", systemImage: "shippingbox")
-                        .font(.body.weight(.semibold)).lineLimit(1)
-                    Button("Choose IPA…") { picking = true }.buttonStyle(GhostButtonStyle())
+                    HStack(spacing: 12) {
+                        AppIconView(name: ipaName
+                                        ?? ipa?.lastPathComponent
+                                        ?? "IPA",
+                                    iconData: ipaIcon, size: 52)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(ipaName ?? ipa?.lastPathComponent
+                                 ?? "No IPA selected")
+                                .font(.body.weight(.semibold))
+                                .lineLimit(1)
+                            if ipa != nil {
+                                Text(ipa?.lastPathComponent ?? "")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer()
+                    }
+                    Button("Choose IPA…") { picking = true }
+                        .buttonStyle(GhostButtonStyle())
                 }
             }
             Card {
-                VStack(spacing: 10) {
-                    Toggle("Boost RAM (extended entitlements)", isOn: $opts.ram)
-                    Toggle("Remove app extensions", isOn: $opts.removeExtensions)
-                    Toggle("Keep IPA after install", isOn: $opts.keep)
+                VStack(alignment: .leading, spacing: 10) {
+                    Toggle("Remove app extensions",
+                           isOn: $opts.removeExtensions)
+                    Text("Boost RAM (extended entitlements) is always on. The signed IPA is deleted after installing.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }.font(.subheadline)
             }
             Button("Sign & Install") { if let ipa { model.sign(ipa, opts) } }
@@ -35,7 +56,26 @@ struct SignView: View {
             defer { if ok { url.stopAccessingSecurityScopedResource() } }
             let dest = FileManager.default.temporaryDirectory.appendingPathComponent(url.lastPathComponent)
             try? FileManager.default.removeItem(at: dest)
-            do { try FileManager.default.copyItem(at: url, to: dest); ipa = dest } catch { ipa = nil }
+            do {
+                try FileManager.default.copyItem(at: url, to: dest)
+                ipa = dest
+                ipaName = nil
+                ipaIcon = nil
+                loadIcon(from: dest)
+            } catch { ipa = nil }
+        }
+    }
+
+    /// Reads the IPA's name and icon off the main thread.
+    private func loadIcon(from url: URL) {
+        DispatchQueue.global(qos: .utility).async {
+            let info = try? IPAInspector.inspect(url: url)
+            let icon = IPAInspector.iconData(url: url)
+            DispatchQueue.main.async {
+                guard ipa == url else { return }
+                ipaName = info?.displayName
+                ipaIcon = icon
+            }
         }
     }
 }

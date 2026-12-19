@@ -1,16 +1,54 @@
 import SwiftUI
 import UIKit
 
-/// NovaForge always uses the dark nebula look of the original
-/// Python UI. The only customization is the accent color, chosen
-/// with a color picker on the Account page and persisted here.
+/// Light / Dark / Automatic appearance, persisted. Automatic
+/// follows the system setting.
+enum AppearanceMode: String, CaseIterable, Identifiable {
+    case automatic, light, dark
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .automatic: return "Automatic"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .automatic: return "circle.lefthalf.filled"
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.fill"
+        }
+    }
+    /// nil = follow the system (Automatic).
+    var preferredScheme: ColorScheme? {
+        switch self {
+        case .automatic: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
+/// Python-style nebula look in both light and dark, with the
+/// appearance mode above and one custom accent color chosen on
+/// the Account page. There are no selectable themes.
 final class ThemeManager: ObservableObject {
+    @Published var appearance: AppearanceMode {
+        didSet {
+            UserDefaults.standard.set(appearance.rawValue,
+                                      forKey: "novaforge.appearance")
+        }
+    }
     @Published var accentColor: Color {
         didSet { Self.save(accentColor) }
     }
 
     init() {
         let d = UserDefaults.standard
+        appearance = AppearanceMode(
+            rawValue: d.string(forKey: "novaforge.appearance") ?? "")
+            ?? .automatic
         if d.object(forKey: "novaforge.accent.r") != nil {
             accentColor = Color(
                 red: d.double(forKey: "novaforge.accent.r"),
@@ -38,20 +76,44 @@ final class ThemeManager: ObservableObject {
     /// Fixed nebula artwork; there are no selectable themes.
     var backgroundImage: UIImage? { ArtStore.background("nebula") }
 
-    // Kept for existing call sites; the app is always dark.
-    func accent(for scheme: ColorScheme) -> Color { accentColor }
+    /// The scheme actually on screen (for the root tint, where no
+    /// environment is available yet).
+    var effectiveScheme: ColorScheme {
+        appearance.preferredScheme
+            ?? (UITraitCollection.current.userInterfaceStyle == .dark
+                ? .dark : .light)
+    }
+
+    private var accentRGB: (CGFloat, CGFloat, CGFloat) {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(accentColor).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return (r, g, b)
+    }
+
+    /// Accent for text/icons. In light mode a pale accent (like
+    /// the default mint) is pulled darker so it stays readable
+    /// on the washed background; fills keep the raw color.
+    func accent(for scheme: ColorScheme) -> Color {
+        guard scheme == .light else { return accentColor }
+        let (r, g, b) = accentRGB
+        let luminance = 0.299 * r + 0.587 * g + 0.114 * b
+        guard luminance > 0.55 else { return accentColor }
+        let t: CGFloat = 0.45
+        return Color(red: Double(r * (1 - t)),
+                     green: Double(g * (1 - t)),
+                     blue: Double(b * (1 - t)))
+    }
 
     func buttonFill(for scheme: ColorScheme) -> Color { accentColor }
 
     /// Dark text on a light accent, white text on a dark one.
     func buttonText(for scheme: ColorScheme) -> Color {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        UIColor(accentColor).getRed(&r, green: &g, blue: &b, alpha: &a)
+        let (r, g, b) = accentRGB
         let luminance = 0.299 * r + 0.587 * g + 0.114 * b
         return luminance > 0.55 ? Color.black.opacity(0.85) : .white
     }
 
     func secondary(for scheme: ColorScheme) -> Color {
-        accentColor.opacity(0.75)
+        accent(for: scheme).opacity(0.75)
     }
 }

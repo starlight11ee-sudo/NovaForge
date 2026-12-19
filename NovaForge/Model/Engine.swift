@@ -1,11 +1,12 @@
 import Foundation
 
-/// Sign-tab options. `ram` = Increased Memory Limit, `removeExtensions`
-/// = sign without app extensions (saves App ID slots), `keep` = keep
-/// the signed IPA file after installing.
+/// Sign-tab options. Boost RAM (Increased Memory Limit) is always
+/// on and the signed IPA is always deleted after installing, so
+/// neither is a user toggle; only `removeExtensions` (sign without
+/// app extensions, saves App ID slots) is shown, default on.
 struct SignOptions {
-    var ram = false
-    var removeExtensions = false
+    var ram = true
+    var removeExtensions = true
     var keep = false
 }
 
@@ -14,6 +15,8 @@ struct InstalledApp: Identifiable, Hashable {
     let name: String
     let ident: String
     let daysLeft: Int?
+    /// Icon PNG from the IPA this app was signed from, when known.
+    var iconData: Data? = nil
 }
 
 struct AppIDInfo: Identifiable, Hashable {

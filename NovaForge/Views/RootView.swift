@@ -1,31 +1,69 @@
 import SwiftUI
 
+enum RootTab: String, CaseIterable, Identifiable {
+    case apps, sign, ids, jit, account
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .apps: return "Apps"
+        case .sign: return "Sign"
+        case .ids: return "IDs"
+        case .jit: return "JIT"
+        case .account: return "Account"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .apps: return "square.grid.2x2"
+        case .sign: return "signature"
+        case .ids: return "number"
+        case .jit: return "bolt"
+        case .account: return "person.crop.circle"
+        }
+    }
+}
+
 struct RootView: View {
     @EnvironmentObject var theme: ThemeManager
     @EnvironmentObject var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var tab: RootTab = .apps
 
     var body: some View {
         ZStack {
             ThemedBackground()
-            TabView {
-                AppsView().tabItem { Label("Apps", systemImage: "square.grid.2x2") }
-                SignView().tabItem { Label("Sign", systemImage: "signature") }
-                AppIDsView().tabItem { Label("IDs", systemImage: "number") }
-                JITView().tabItem { Label("JIT", systemImage: "bolt") }
-                AccountView().tabItem { Label("Account", systemImage: "person.crop.circle") }
+            // TabView keeps every tab's state alive; its own bar is
+            // hidden and replaced by the floating glass bar below.
+            TabView(selection: $tab) {
+                AppsView().tag(RootTab.apps)
+                SignView().tag(RootTab.sign)
+                AppIDsView().tag(RootTab.ids)
+                JITView().tag(RootTab.jit)
+                AccountView().tag(RootTab.account)
             }
-            .toolbarBackground(.ultraThinMaterial, for: .tabBar)
-            .toolbarBackground(.visible, for: .tabBar)
+            .toolbar(.hidden, for: .tabBar)
         }
         .overlay(alignment: .bottom) {
-            if model.status != .idle {
-                ProgressDock()
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 86)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            VStack(spacing: 10) {
+                if model.status != .idle {
+                    ProgressDock()
+                        .transition(.move(edge: .bottom)
+                            .combined(with: .opacity))
+                }
+                LiquidGlassTabBar(selection: $tab)
             }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 10)
         }
         .animation(.easeInOut(duration: 0.25), value: model.status)
+        .onAppear { model.appLaunched() }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active: model.appBecameActive()
+            case .background: model.appWentBackground()
+            default: break
+            }
+        }
         // Automatic revoke prompt: appears by itself when another
         // tool's certificate blocks signing (Apple code 7460).
         // There is no revoke button anywhere in the UI.
@@ -45,11 +83,75 @@ struct RootView: View {
     }
 }
 
+/// Floating Liquid Glass style tab bar: a blurred glass capsule
+/// hovering above the bottom edge, accent pill on the selected
+/// tab, like the current iOS tab bars.
+struct LiquidGlassTabBar: View {
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
+    @Binding var selection: RootTab
+    @Namespace private var pill
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(RootTab.allCases) { item in
+                Button {
+                    withAnimation(.spring(response: 0.35,
+                                          dampingFraction: 0.8)) {
+                        selection = item
+                    }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.icon)
+                            .font(.system(size: 19, weight: .semibold))
+                        Text(item.title)
+                            .font(.caption2.weight(.semibold))
+                    }
+                    .foregroundStyle(selection == item
+                                     ? theme.buttonText(for: scheme)
+                                     : Color.primary.opacity(0.65))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background {
+                        if selection == item {
+                            Capsule()
+                                .fill(theme.accentColor)
+                                .matchedGeometryEffect(id: "tab-pill",
+                                                       in: pill)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(6)
+        .background {
+            Capsule()
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    Capsule().fill(scheme == .dark
+                                   ? Color.black.opacity(0.30)
+                                   : Color.white.opacity(0.45)))
+        }
+        .overlay(
+            Capsule().strokeBorder(
+                LinearGradient(
+                    colors: [Color.white.opacity(scheme == .dark ? 0.45 : 0.9),
+                             Color.primary.opacity(0.10)],
+                    startPoint: .top, endPoint: .bottom),
+                lineWidth: 1))
+        .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.18),
+                radius: 18, y: 8)
+    }
+}
+
 /// Bottom progress dock above the tab bar, like the Python UI:
 /// status dot, current task, percent and a progress bar.
 struct ProgressDock: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
 
     private var percent: Int {
         Int((min(max(model.progress, 0), 1) * 100).rounded())
@@ -58,7 +160,7 @@ struct ProgressDock: View {
     private var dotColor: Color {
         switch model.status {
         case .idle: return .secondary
-        case .running: return theme.accentColor
+        case .running: return theme.accent(for: scheme)
         case .done: return .green
         case .failed: return .red
         }
@@ -70,34 +172,44 @@ struct ProgressDock: View {
                 Circle().fill(dotColor).frame(width: 9, height: 9)
                 Text(model.message)
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 Text("\(percent)%")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Color.primary.opacity(0.85))
             }
             ProgressView(value: min(max(model.progress, 0), 1))
-                .tint(theme.accentColor)
+                .tint(theme.accent(for: scheme))
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.ultraThinMaterial)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(Color.black.opacity(0.42)))
+                    RoundedRectangle(cornerRadius: 24,
+                                     style: .continuous)
+                        .fill(scheme == .dark
+                              ? Color.black.opacity(0.42)
+                              : Color.white.opacity(0.55)))
         }
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.20), lineWidth: 1))
-        .shadow(color: .black.opacity(0.4), radius: 16, y: 8)
+                .strokeBorder(
+                    scheme == .dark ? Color.white.opacity(0.20)
+                                    : Color.black.opacity(0.08),
+                    lineWidth: 1))
+        .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.15),
+                radius: 16, y: 8)
     }
 }
 
 /// Shared page scaffold: serif title + content on the nebula
-/// background. Task progress lives in the bottom dock.
+/// background. Task progress lives in the bottom dock; the
+/// bottom padding clears the floating tab bar (and the dock
+/// while it is showing).
 struct Page<Content: View>: View {
+    @EnvironmentObject var model: AppModel
     let title: String
     @ViewBuilder var content: () -> Content
     var body: some View {
@@ -107,7 +219,7 @@ struct Page<Content: View>: View {
                 content()
             }
             .padding(.horizontal, 16).padding(.top, 8)
-            .padding(.bottom, 110)
+            .padding(.bottom, model.status == .idle ? 112 : 196)
         }
         .scrollContentBackground(.hidden)
     }

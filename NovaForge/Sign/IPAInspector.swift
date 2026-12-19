@@ -1,8 +1,8 @@
 import Foundation
 
-/// Peek inside an IPA: bundle id, name, version and icon names from
-/// Payload/<App>.app/Info.plist. This only displays information;
-/// it does not sign or install (not ported yet, see PORTING.md).
+/// Peek inside an IPA: bundle id, name, version and icon from
+/// Payload/<App>.app/Info.plist. Display only; signing/installing
+/// lives in IPASigner and DeviceSession.
 public struct IPAInfo: Identifiable {
     public var id: String { bundleID ?? appFolderName }
     public let fileName: String
@@ -92,5 +92,48 @@ public enum IPAInspector {
             extensionNames: extensions.sorted(),
             hasEmbeddedProvisioningProfile:
                 zip.entry(named: prefix + "embedded.mobileprovision") != nil)
+    }
+
+    /// The app's icon PNG bytes, or nil when the IPA carries no
+    /// loose icon file (asset-catalog-only icons cannot be read
+    /// without decoding Assets.car). Prefers the largest file
+    /// matching the Info.plist icon names, then any AppIcon/Icon
+    /// PNG in the app folder.
+    public static func iconData(url: URL) -> Data? {
+        guard let data = try? Data(contentsOf: url),
+              let info = try? inspect(data: data,
+                                      fileName: url.lastPathComponent),
+              let zip = try? ZipReader(data: data) else { return nil }
+        let prefix = "Payload/\(info.appFolderName)/"
+        let pngs = zip.entries.filter { entry in
+            entry.name.hasPrefix(prefix)
+                && !entry.name.dropFirst(prefix.count).contains("/")
+                && entry.name.lowercased().hasSuffix(".png")
+        }
+        guard !pngs.isEmpty else { return nil }
+        func baseName(_ entry: ZipEntry) -> String {
+            String(entry.name.dropFirst(prefix.count))
+                .replacingOccurrences(of: ".png", with: "")
+                .replacingOccurrences(of: "@3x", with: "")
+                .replacingOccurrences(of: "@2x", with: "")
+                .replacingOccurrences(of: "@1x", with: "")
+                .lowercased()
+        }
+        let wanted = Set(info.iconFileNames.map {
+            $0.replacingOccurrences(of: ".png", with: "")
+                .replacingOccurrences(of: "@3x", with: "")
+                .replacingOccurrences(of: "@2x", with: "")
+                .lowercased()
+        })
+        let named = pngs.filter { wanted.contains(baseName($0)) }
+        let generic = pngs.filter {
+            let base = baseName($0)
+            return base.contains("appicon") || base.hasPrefix("icon")
+        }
+        let pool = !named.isEmpty ? named : generic
+        guard let best = pool.max(by: {
+            $0.uncompressedSize < $1.uncompressedSize
+        }) else { return nil }
+        return try? zip.data(for: best)
     }
 }

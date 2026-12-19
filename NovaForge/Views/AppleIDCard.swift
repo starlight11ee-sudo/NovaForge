@@ -4,6 +4,7 @@ import SwiftUI
 struct AppleIDCard: View {
     @ObservedObject var apple: AppleLoginService
     @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
     @State private var email = ""
     @State private var password = ""
     @State private var code = ""
@@ -47,19 +48,19 @@ struct AppleIDCard: View {
 
         case .working(let s):
             HStack(spacing: 10) {
-                ProgressView().tint(theme.accentColor)
-                Text(s).font(.footnote).foregroundStyle(.white)
+                ProgressView().tint(theme.accent(for: scheme))
+                Text(s).font(.footnote).foregroundStyle(.primary)
             }
             Text("This can take up to a minute: it tries several sign-in servers.")
-                .font(.caption).foregroundStyle(.white.opacity(0.65))
+                .font(.caption).foregroundStyle(Color.primary.opacity(0.65))
 
         case .needsCode:
             if let p = apple.prompt {
-                Text(p.message).font(.footnote).foregroundStyle(.white)
+                Text(p.message).font(.footnote).foregroundStyle(.primary)
                 TextField("6-digit code", text: $code)
                     .keyboardType(.numberPad).textContentType(.oneTimeCode)
                     .font(.system(.title3, design: .monospaced))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .padding(12)
                     .background(.ultraThinMaterial,
                                 in: RoundedRectangle(cornerRadius: 14))
@@ -73,17 +74,17 @@ struct AppleIDCard: View {
                         .buttonStyle(GhostButtonStyle())
                 }
                 Button("Cancel") { apple.answer(nil) }
-                    .font(.footnote).foregroundStyle(.white.opacity(0.7))
+                    .font(.footnote).foregroundStyle(Color.primary.opacity(0.7))
             }
 
         case .signedIn(let mail):
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Signed in as").font(.footnote)
-                        .foregroundStyle(.white.opacity(0.75))
+                        .foregroundStyle(Color.primary.opacity(0.75))
                     Text(Self.maskedEmail(mail))
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(theme.accentColor)
+                        .foregroundStyle(theme.accent(for: scheme))
                 }
                 Spacer()
                 Button("Switch") { apple.signOut() }
@@ -91,7 +92,7 @@ struct AppleIDCard: View {
             }
             if let a = apple.account {
                 Text(a.xcodeToken.isEmpty ? "No Xcode token" : "Xcode token ready")
-                    .font(.caption).foregroundStyle(.white.opacity(0.65))
+                    .font(.caption).foregroundStyle(Color.primary.opacity(0.65))
             }
         }
     }
@@ -103,18 +104,18 @@ struct AppleIDCard: View {
         TextField("Apple ID email", text: $email)
             .textContentType(.username).keyboardType(.emailAddress)
             .textInputAutocapitalization(.never).autocorrectionDisabled()
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .padding(12)
             .background(.ultraThinMaterial,
                         in: RoundedRectangle(cornerRadius: 14))
         SecureField("Password", text: $password)
             .textContentType(.password)
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .padding(12)
             .background(.ultraThinMaterial,
                         in: RoundedRectangle(cornerRadius: 14))
         Text("The password only goes to Apple. It is not saved.")
-            .font(.caption).foregroundStyle(.white.opacity(0.65))
+            .font(.caption).foregroundStyle(Color.primary.opacity(0.65))
         Button("Sign in (2FA)") {
             let e = email, p = password; password = ""
             apple.login(email: e, password: p)
