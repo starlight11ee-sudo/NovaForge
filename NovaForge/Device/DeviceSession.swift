@@ -660,7 +660,11 @@ private enum DeviceRoute {
     static let loopback = "10.7.0.1"
     static let pairingPort: UInt16 = 49152
     static let noWiFi = "Not on Wi-Fi. Join Wi-Fi and try again."
-    static let noVPN = "VPN is not connected. Open it and tap Connect."
+    static let noVPN =
+        "No answer through the tunnel. Open NovaForge first, "
+        + "then turn the tunnel on in the WireGuard app "
+        + "(Mobile Data OFF, Wi-Fi ON), come back to NovaForge "
+        + "and wait a few seconds for the handshake."
     static let noRoute =
         "No connection to the device. Join Wi-Fi and connect VPN."
 

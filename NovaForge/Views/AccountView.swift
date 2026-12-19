@@ -9,15 +9,21 @@ struct AccountView: View {
     @State private var showLog = false
     @State private var showDiag = false
 
+    private var appleSignedIn: Bool {
+        if case .signedIn = model.apple.phase { return true }
+        return false
+    }
+
     var body: some View {
         Page(title: "Account") {
-            StepRow(number: 1) {
+            StepRow(number: 1, done: model.pairing.record != nil) {
                 PairingCard(pairing: model.pairing)
             }
-            StepRow(number: 2) {
+            StepRow(number: 2, done: appleSignedIn) {
                 AppleIDCard(apple: model.apple)
             }
-            StepRow(number: 3, isLast: true) {
+            StepRow(number: 3, done: model.deviceConnected,
+                    isLast: true) {
                 TunnelCard(wg: model.engine.wg)
             }
 
@@ -59,24 +65,32 @@ struct AccountView: View {
 /// Numbered step with the vertical connector line, like the
 /// Python UI steps column.
 struct StepRow<Content: View>: View {
-    @EnvironmentObject var theme: ThemeManager
     let number: Int
+    /// Green circle when the step is done, red/peach when not,
+    /// like the Python UI steps column.
+    var done: Bool = false
     var isLast: Bool = false
     @ViewBuilder var content: () -> Content
+
+    private var circleColor: Color {
+        done ? Color(red: 0.49, green: 1.0, blue: 0.75)
+             : Color(red: 1.0, green: 0.72, blue: 0.62)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.headline.weight(.bold))
-                .foregroundStyle(theme.buttonText(for: .dark))
+                .foregroundStyle(Color(red: 0.05, green: 0.16,
+                                       blue: 0.11))
                 .frame(width: 44, height: 44)
-                .background(theme.accentColor, in: Circle())
+                .background(circleColor, in: Circle())
             content()
         }
         .background(alignment: .topLeading) {
             if !isLast {
                 Rectangle()
-                    .fill(theme.accentColor.opacity(0.45))
+                    .fill(circleColor.opacity(0.55))
                     .frame(width: 2)
                     .padding(.leading, 21)
                     .padding(.top, 44)

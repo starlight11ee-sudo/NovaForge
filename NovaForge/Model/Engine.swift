@@ -24,6 +24,8 @@ struct AppIDInfo: Identifiable, Hashable {
     let name: String
     let bundleID: String
     let daysLeft: Int
+    /// Icon PNG from the IPA this App ID was signed from.
+    var iconData: Data? = nil
 }
 
 typealias Progress = (_ fraction: Double, _ message: String) -> Void

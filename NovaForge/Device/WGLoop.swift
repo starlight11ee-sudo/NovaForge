@@ -22,6 +22,11 @@ public final class WGLoop: ObservableObject {
         "UI+sCDEketXDq6vOAidLe0mYiHogMh1TA2zg3CqlxEA=")!
     private static let clientPublic = Data(base64Encoded:
         "ow01dGyrgRSrjln9bGb6fx0FwY5XKSVMTaoKQ2GDSkM=")!
+    // The client private key printed in clientConfig below (the
+    // same shipped loopback key). Used only by the self-test,
+    // which plays the WireGuard app's side of the handshake.
+    private static let clientPrivate = Data(base64Encoded:
+        "AIIeeUDvk3NeAFJ9BWCQvPJize/9WZibMnGJ/0rt5k4=")!
 
     private static let construction = Data("Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s".utf8)
     private static let identifier = Data("WireGuard v1 zx2c4 Jason@zx2c4.com".utf8)
@@ -49,6 +54,9 @@ public final class WGLoop: ObservableObject {
     /// (app suspended, or the config was not imported).
     @Published public private(set) var handshakes = 0
     @Published public private(set) var lastError: String?
+    /// True when 127.0.0.1:51820 is held by another app, so this
+    /// server cannot listen and handshakes go to that app instead.
+    @Published public private(set) var portHeldByOtherApp = false
 
     public var onLog: ((String) -> Void)?
 
@@ -60,6 +68,10 @@ public final class WGLoop: ObservableObject {
     private var dataPacketsSeen = 0
     private let queue = DispatchQueue(label: "novaforge.wgloop")
     private var shouldRun = false
+    /// False once the receive loop has exited. isRunning alone
+    /// lied before: a dead loop left the socket open, nobody
+    /// reading, and ensureTunnelServer() doing nothing.
+    private var loopAlive = false
 
     private final class Session {
         let recvKey: Data
@@ -133,10 +145,17 @@ public final class WGLoop: ObservableObject {
     // MARK: - Handshake
 
     private func handleInitiation(_ msg: Data) -> Data? {
-        guard msg.count == 148 else { return nil }
+        guard msg.count == 148 else {
+            onLog?("wg: initiation rejected, \(msg.count) bytes (want 148)")
+            return nil
+        }
         let expectedMAC = mac(key: hash(Self.labelMAC1, serverPublic),
                               data: msg.prefix(116))
-        guard expectedMAC == msg.subdata(in: 116..<132) else { return nil }
+        guard expectedMAC == msg.subdata(in: 116..<132) else {
+            onLog?("wg: initiation rejected, mac1 mismatch "
+                   + "(config public key is not this server's)")
+            return nil
+        }
 
         let theirIndex = readLE32(msg, at: 4)
         let epubI = msg.subdata(in: 8..<40)
@@ -151,7 +170,10 @@ public final class WGLoop: ObservableObject {
         c = keys[0]
         guard let spubI = try? CryptoHelpers.chachaOpen(
             key: keys[1], nonce: nonce(counter: 0),
-            sealed: msg.subdata(in: 40..<88), aad: h) else { return nil }
+            sealed: msg.subdata(in: 40..<88), aad: h) else {
+            onLog?("wg: initiation rejected, static key decrypt failed")
+            return nil
+        }
         guard spubI == Self.clientPublic else {
             onLog?("wg: handshake from an unknown key")
             return nil
@@ -164,7 +186,10 @@ public final class WGLoop: ObservableObject {
         c = keys[0]
         guard (try? CryptoHelpers.chachaOpen(
             key: keys[1], nonce: nonce(counter: 0),
-            sealed: msg.subdata(in: 88..<116), aad: h)) != nil else { return nil }
+            sealed: msg.subdata(in: 88..<116), aad: h)) != nil else {
+            onLog?("wg: initiation rejected, timestamp decrypt failed")
+            return nil
+        }
         h = hash(h, msg.subdata(in: 88..<116))
 
         // Response
@@ -270,7 +295,15 @@ public final class WGLoop: ObservableObject {
     /// is not shown as an error.
     @discardableResult
     public func start() -> Bool {
-        if isRunning { return true }
+        if isRunning && loopAlive { return true }
+        if isRunning && !loopAlive {
+            // Receive loop died (e.g. interrupted while the app
+            // was suspended): close the stale socket and bind
+            // again instead of pretending to listen.
+            onLog?("wg: receive loop was dead, restarting server")
+            if socketFD >= 0 { close(socketFD); socketFD = -1 }
+            isRunning = false
+        }
         let fd = socket(AF_INET, SOCK_DGRAM, 0)
         guard fd >= 0 else {
             lastError = "socket() failed: \(String(cString: strerror(errno)))"
@@ -290,11 +323,19 @@ public final class WGLoop: ObservableObject {
             let bindError = errno
             close(fd)
             if bindError == EADDRINUSE {
-                isRunning = true
+                // Another app holds the port. Claiming to run
+                // would black-hole every handshake, so say so
+                // and let ensureTunnelServer() retry the bind
+                // on the next foreground/connect.
+                isRunning = false
+                loopAlive = false
                 lastError = nil
-                onLog?("wg: loopback already listening on "
-                       + "\(Self.bindHost):\(Self.bindPort)")
-                return true
+                DispatchQueue.main.async {
+                    self.portHeldByOtherApp = true
+                }
+                onLog?("wg: port \(Self.bindPort) held by another "
+                       + "app; close it so NovaForge can listen")
+                return false
             }
             lastError = "cannot listen on \(Self.bindHost):\(Self.bindPort): "
                 + String(cString: strerror(bindError))
@@ -306,8 +347,10 @@ public final class WGLoop: ObservableObject {
                    socklen_t(MemoryLayout<timeval>.size))
         socketFD = fd
         shouldRun = true
+        loopAlive = true
         isRunning = true
         lastError = nil
+        DispatchQueue.main.async { self.portHeldByOtherApp = false }
         onLog?("wg: loopback listening on \(Self.bindHost):\(Self.bindPort)")
         queue.async { [weak self] in self?.runLoop(fd: fd) }
         return true
@@ -315,6 +358,7 @@ public final class WGLoop: ObservableObject {
 
     public func stop() {
         shouldRun = false
+        loopAlive = false
         if socketFD >= 0 {
             close(socketFD)
             socketFD = -1
@@ -333,7 +377,14 @@ public final class WGLoop: ObservableObject {
                 }
             }
             if received < 0 {
-                if errno == EAGAIN || errno == EWOULDBLOCK { continue }
+                // EINTR is routine when the app is suspended and
+                // resumed; the Python loop broke on any OSError
+                // because a-Shell stayed in the foreground.
+                if errno == EAGAIN || errno == EWOULDBLOCK
+                    || errno == EINTR { continue }
+                let loopError = errno
+                onLog?("wg: receive loop ended: "
+                       + String(cString: strerror(loopError)))
                 break
             }
             let message = Data(buffer[0..<received])
@@ -346,5 +397,115 @@ public final class WGLoop: ObservableObject {
                 }
             }
         }
+        // Only the current socket's loop may report death; a
+        // stale loop exiting after a restart must not clobber
+        // the new loop's state.
+        guard fd == socketFD else { return }
+        loopAlive = false
+        if shouldRun {
+            // Died on its own: report not-running so the next
+            // ensureTunnelServer() binds a fresh socket.
+            DispatchQueue.main.async { self.isRunning = false }
+        }
+    }
+
+    // MARK: - Self-test
+
+    /// Plays the WireGuard app's side of the handshake against a
+    /// throwaway WGLoop, using the shipped client key from
+    /// clientConfig, then checks a data packet is echoed with
+    /// addresses swapped. Proves the crypto on-device without
+    /// the WireGuard app. Logs "wg self-test: ok" or the stage
+    /// that failed.
+    public static func runSelfTest(log: @escaping (String) -> Void) {
+        let server = WGLoop()
+        server.onLog = log
+        func fail(_ stage: String) {
+            log("wg self-test: FAIL \(stage)")
+        }
+        guard let clientKey = try? CryptoHelpers.x25519PrivateKey(
+            raw: clientPrivate) else { fail("client key"); return }
+        let serverPub = server.serverPublic
+        let ephemeral = CryptoHelpers.x25519Pair()
+        var c = server.hash(construction)
+        var h = server.hash(server.hash(c, identifier), serverPub)
+        c = server.kdf(1, key: c, data: ephemeral.publicKey)[0]
+        h = server.hash(h, ephemeral.publicKey)
+        guard let shared1 = try? CryptoHelpers.x25519Shared(
+            privateKey: ephemeral.privateKey, peerPublic: serverPub)
+        else { fail("ephemeral shared"); return }
+        var keys = server.kdf(2, key: c, data: shared1)
+        c = keys[0]
+        guard let encStatic = try? CryptoHelpers.chachaSeal(
+            key: keys[1], nonce: server.nonce(counter: 0),
+            plaintext: clientPublic, aad: h)
+        else { fail("seal static"); return }
+        h = server.hash(h, encStatic)
+        guard let shared2 = try? CryptoHelpers.x25519Shared(
+            privateKey: clientKey, peerPublic: serverPub)
+        else { fail("static shared"); return }
+        keys = server.kdf(2, key: c, data: shared2)
+        c = keys[0]
+        guard let encTimestamp = try? CryptoHelpers.chachaSeal(
+            key: keys[1], nonce: server.nonce(counter: 0),
+            plaintext: Data(repeating: 0, count: 12), aad: h)
+        else { fail("seal timestamp"); return }
+        h = server.hash(h, encTimestamp)
+        var initiation = Data([1, 0, 0, 0])
+        server.appendLE32(&initiation, 0x4e465457)
+        initiation.append(ephemeral.publicKey)
+        initiation.append(encStatic)
+        initiation.append(encTimestamp)
+        initiation.append(server.mac(
+            key: server.hash(labelMAC1, serverPub), data: initiation))
+        initiation.append(Data(repeating: 0, count: 16))
+        guard let response = server.handle(initiation),
+              response.count == 92, response.first == 2
+        else { fail("no handshake response"); return }
+        let epubR = response.subdata(in: 12..<44)
+        c = server.kdf(1, key: c, data: epubR)[0]
+        h = server.hash(h, epubR)
+        guard let shared3 = try? CryptoHelpers.x25519Shared(
+            privateKey: ephemeral.privateKey, peerPublic: epubR),
+              let shared4 = try? CryptoHelpers.x25519Shared(
+            privateKey: clientKey, peerPublic: epubR)
+        else { fail("response shared"); return }
+        c = server.kdf(1, key: c, data: shared3)[0]
+        c = server.kdf(1, key: c, data: shared4)[0]
+        let kdf3 = server.kdf(3, key: c,
+                              data: Data(repeating: 0, count: 32))
+        c = kdf3[0]
+        h = server.hash(h, kdf3[1])
+        guard (try? CryptoHelpers.chachaOpen(
+            key: kdf3[2], nonce: server.nonce(counter: 0),
+            sealed: response.subdata(in: 44..<60), aad: h)) != nil
+        else { fail("response decrypt"); return }
+        // Transport keys: responder recv/send are kdf[0]/kdf[1],
+        // so the client sends with kdf[0] and receives kdf[1].
+        let transport = server.kdf(2, key: c, data: Data())
+        var packet = [UInt8](repeating: 0, count: 32)
+        packet[0] = 0x45
+        packet[3] = 32
+        packet[12] = 10; packet[13] = 7; packet[15] = 10
+        packet[16] = 10; packet[17] = 7; packet[19] = 1
+        guard let sealed = try? CryptoHelpers.chachaSeal(
+            key: transport[0], nonce: server.nonce(counter: 0),
+            plaintext: Data(packet))
+        else { fail("seal data"); return }
+        var dataMsg = Data([4, 0, 0, 0])
+        dataMsg.append(response.subdata(in: 4..<8))
+        server.appendLE64(&dataMsg, 0)
+        dataMsg.append(sealed)
+        guard let echo = server.handle(dataMsg), echo.count >= 32,
+              let plain = try? CryptoHelpers.chachaOpen(
+                key: transport[1], nonce: server.nonce(counter: 0),
+                sealed: echo.dropFirst(16)),
+              plain.count >= 20
+        else { fail("data echo"); return }
+        let bytes = [UInt8](plain)
+        guard bytes[12] == 10, bytes[15] == 1,
+              bytes[16] == 10, bytes[19] == 10
+        else { fail("echo addresses not swapped"); return }
+        log("wg self-test: ok (handshake + data echo)")
     }
 }

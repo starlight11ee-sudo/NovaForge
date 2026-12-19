@@ -70,25 +70,89 @@ struct Card<Content: View>: View {
     }
 }
 
-/// Small status pill ("Done", "Linked", "Pending").
+/// Small status pill like the Python UI: green when the step
+/// is done/linked, red when it is not.
 struct StatusPill: View {
-    @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
     let text: String
     var done: Bool = false
 
+    private var color: Color {
+        done ? Color(red: 0.16, green: 0.85, blue: 0.55)
+             : Color(red: 1.0, green: 0.42, blue: 0.49)
+    }
+
     var body: some View {
         Text(text)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(done ? theme.accent(for: scheme)
-                                  : Color.primary.opacity(0.75))
+            .foregroundStyle(scheme == .dark ? color
+                             : color.opacity(0.95))
             .padding(.horizontal, 12).padding(.vertical, 5)
-            .background(
-                (done ? theme.accentColor : Color.primary).opacity(0.16),
-                in: Capsule())
+            .background(color.opacity(0.16), in: Capsule())
             .overlay(Capsule().strokeBorder(
-                (done ? theme.accentColor : Color.primary).opacity(0.35),
-                lineWidth: 1))
+                color.opacity(0.45), lineWidth: 1))
+    }
+}
+
+/// Top header like the Python UI: circular nebula logo,
+/// NovaForge name, SIGN · INSTALL, and Phone / Apple pills
+/// with a green dot when linked/signed in, red when not.
+struct AppHeader: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var theme: ThemeManager
+
+    private var appleOK: Bool {
+        if case .signedIn = model.apple.phase { return true }
+        return false
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                if let img = theme.backgroundImage {
+                    Image(uiImage: img).resizable().scaledToFill()
+                } else {
+                    theme.accentColor
+                }
+            }
+            .frame(width: 46, height: 46)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(
+                Color.primary.opacity(0.25), lineWidth: 1))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("NovaForge")
+                    .font(.system(size: 20, weight: .semibold,
+                                  design: .serif))
+                    .foregroundStyle(.primary)
+                Text("SIGN · INSTALL")
+                    .font(.caption2.weight(.semibold))
+                    .tracking(2)
+                    .foregroundStyle(Color.primary.opacity(0.6))
+            }
+            Spacer(minLength: 8)
+            HeaderDotPill(label: "Phone", ok: model.deviceConnected)
+            HeaderDotPill(label: "Apple", ok: appleOK)
+        }
+    }
+}
+
+struct HeaderDotPill: View {
+    let label: String
+    let ok: Bool
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(ok ? Color(red: 0.16, green: 0.85, blue: 0.55)
+                         : Color(red: 1.0, green: 0.42, blue: 0.49))
+                .frame(width: 8, height: 8)
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.primary.opacity(0.85))
+        }
+        .padding(.horizontal, 11).padding(.vertical, 6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(
+            Color.primary.opacity(0.20), lineWidth: 1))
     }
 }
 

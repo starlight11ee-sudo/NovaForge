@@ -13,7 +13,7 @@ struct AppIDsView: View {
                     VStack(spacing: 0) {
                         ForEach(model.appIDs) { id in
                             HStack(spacing: 12) {
-                                AppIconView(name: id.name, size: 40)
+                                AppIconView(name: id.name, iconData: id.iconData, size: 40)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(id.name).font(.body.weight(.semibold))
                                     Text(id.bundleID).font(.caption).foregroundStyle(.secondary)

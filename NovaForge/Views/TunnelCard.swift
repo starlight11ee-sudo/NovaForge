@@ -29,6 +29,14 @@ struct TunnelCard: View {
         if model.deviceConnected {
             return "Connected to the phone. You can turn Mobile Data ON now."
         }
+        if wg.portHeldByOtherApp {
+            return "Another app is holding the tunnel port, so NovaForge cannot listen for the WireGuard handshake. Close that app, then turn the tunnel on again."
+        }
+        if model.tunnelConnected && wg.handshakes == 0 {
+            // Interface/route exists but no handshake reached
+            // this server yet: packets black-hole until it does.
+            return "Tunnel is on, but the handshake has not reached NovaForge yet. Keep NovaForge open a few seconds; if it stays like this, turn the tunnel off and on again in the WireGuard app."
+        }
         if model.autoLinking {
             return "Tunnel is on. Linking to the phone automatically…"
         }
@@ -42,7 +50,7 @@ struct TunnelCard: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 StepHeader(title: "Phone link",
-                           pill: model.deviceConnected ? "Linked" : "Pending",
+                           pill: model.deviceConnected ? "Linked" : "Offline",
                            done: model.deviceConnected)
                 Text(statusText)
                     .font(.footnote).foregroundStyle(Color.primary.opacity(0.75))

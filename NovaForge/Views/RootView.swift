@@ -215,6 +215,7 @@ struct Page<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
+                AppHeader()
                 ScreenTitle(text: title)
                 content()
             }

@@ -236,7 +236,11 @@ final class AppModel: ObservableObject {
             let now = Date().timeIntervalSince1970
             appIDs = ids.map { a in
                 let days = a.expires > 0 ? max(0, Int(((Double(a.expires) - now) / 86400).rounded(.up))) : -1
-                return AppIDInfo(name: a.name, bundleID: a.identifier, daysLeft: days)
+                return AppIDInfo(
+                    name: a.name, bundleID: a.identifier,
+                    daysLeft: days,
+                    iconData: appIDIcon(name: a.name,
+                                        ident: a.identifier))
             }
             append(.ok, "\(ids.count) App ID(s)" + (team.free ? " of \(Portal.freeAppIDs) allowed" : ""))
         }
@@ -375,6 +379,19 @@ final class AppModel: ObservableObject {
                !data.isEmpty {
                 return data
             }
+        }
+        return nil
+    }
+
+    /// Icon for an App ID row: cached IPA icon when NovaForge
+    /// signed it before; NovaForge's own row gets the nebula
+    /// artwork so at least it never shows a bare letter.
+    private func appIDIcon(name: String, ident: String) -> Data? {
+        if let data = cachedIcon(name: name, ident: ident) {
+            return data
+        }
+        if ident.hasPrefix("com.novaforge.app") {
+            return ArtStore.background("nebula")?.pngData()
         }
         return nil
     }

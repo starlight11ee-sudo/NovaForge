@@ -20,6 +20,14 @@ final class DeviceEngine {
         // must be answered while NovaForge is in the background
         // (AppModel holds KeepAlive for that window).
         ensureTunnelServer()
+        // Prove the WireGuard crypto on this device once per
+        // launch; Diagnostics shows "wg self-test: ok" or the
+        // failing stage, separate from tunnel/app issues.
+        DispatchQueue.global(qos: .utility).async {
+            WGLoop.runSelfTest { line in
+                Diagnostics.logDevice(line)
+            }
+        }
     }
 
     /// Idempotent: starts the WireGuard loopback server if it is
