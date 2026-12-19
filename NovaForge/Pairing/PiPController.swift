@@ -48,12 +48,16 @@ final class PiPController: NSObject, AVPictureInPictureControllerDelegate, AVPic
             let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: layer, playbackDelegate: self)
             let c = AVPictureInPictureController(contentSource: source)
             c.delegate = self
-            c.canStartPictureInPictureAutomaticallyFromInline = true
+            // Automatic start is enabled in begin() only, while pairing
+            // is actually running. Leaving it on afterwards makes iOS
+            // pop the PiP window up every time the user goes Home.
+            c.canStartPictureInPictureAutomaticallyFromInline = false
             possibleObs = c.observe(\.isPictureInPicturePossible, options: [.new]) { [weak self] _, change in
                 if change.newValue == true { DispatchQueue.main.async { self?.tryStart() } }
             }
             pip = c
         }
+        pip?.canStartPictureInPictureAutomaticallyFromInline = true
         wantStart = true
         startTimer()
         render()
@@ -62,6 +66,10 @@ final class PiPController: NSObject, AVPictureInPictureControllerDelegate, AVPic
 
     func end(after delay: TimeInterval = 0) {
         wantStart = false
+        // Stop iOS from auto-starting PiP when the user goes Home
+        // after pairing has finished; an already-open window still
+        // closes after the delay below.
+        pip?.canStartPictureInPictureAutomaticallyFromInline = false
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, !self.wantStart else { return }
             self.pip?.stopPictureInPicture()

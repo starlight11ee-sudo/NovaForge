@@ -5,8 +5,23 @@ import SwiftUI
 /// the WireGuard app (import the config below once), then Connect.
 struct TunnelCard: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var wg: WGLoop
     @State private var showConfig = false
+    @State private var configFile: URL?
+
+    /// WireGuard imports tunnels from .conf files, not shared text,
+    /// so the config is written out as NovaForge.conf for sharing.
+    private func prepareConfigFile() {
+        let url = NovaForgePaths.exports
+            .appendingPathComponent("NovaForge.conf")
+        do {
+            try Data(WGLoop.clientConfig.utf8).write(to: url)
+            configFile = url
+        } catch {
+            configFile = nil
+        }
+    }
 
     var body: some View {
         Card {
@@ -44,12 +59,22 @@ struct TunnelCard: View {
                         .font(.system(.caption2, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    ShareLink(item: WGLoop.clientConfig) {
-                        Label("Share config", systemImage: "square.and.arrow.up")
-                    }.buttonStyle(GhostButtonStyle())
+                    if let configFile {
+                        ShareLink(item: configFile) {
+                            Label("Share NovaForge.conf", systemImage: "square.and.arrow.up")
+                        }.buttonStyle(GhostButtonStyle())
+                    }
                 }.font(.footnote)
             }
         }
-        .onAppear { model.refreshTunnelStatus() }
+        .onAppear {
+            model.refreshTunnelStatus()
+            prepareConfigFile()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Returning from the WireGuard app does not re-fire
+            // onAppear, so refresh the tunnel status here.
+            if phase == .active { model.refreshTunnelStatus() }
+        }
     }
 }

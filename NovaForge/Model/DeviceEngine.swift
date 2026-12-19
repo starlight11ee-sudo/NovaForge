@@ -26,6 +26,15 @@ final class DeviceEngine {
             throw EngineError.message(
                 "Pair this iPhone first (Account tab → Start pairing).")
         }
+        // The WireGuard tunnel needs the loopback server listening on
+        // 127.0.0.1:51820; start it here so Connect/Scan/Sign/Refresh
+        // work without a manual "Start tunnel server" tap first.
+        if !wg.isRunning {
+            _ = wg.start()
+            if let error = wg.lastError {
+                Diagnostics.logDevice("wg: \(error)")
+            }
+        }
         let fresh = DeviceSession(record: record)
         try await fresh.connect()
         session = fresh
@@ -139,9 +148,9 @@ final class DeviceEngine {
         } catch let e as PortalError where e.code == Portal.certsFull {
             throw EngineError.message(
                 "This team already has the most development "
-                + "certificates Apple allows (code 7460). They belong "
-                + "to other tools, so NovaForge does not revoke them "
-                + "by itself.")
+                + "certificates Apple allows (code 7460). Use "
+                + "\"Revoke development certificates\" on the Account "
+                + "or App IDs tab to free a slot, then sign again.")
         }
         let key = try SigningKey.loadOrCreate()
 

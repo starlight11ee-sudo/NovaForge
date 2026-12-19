@@ -2,7 +2,7 @@ import SwiftUI
 
 struct AppsView: View {
     @EnvironmentObject var model: AppModel
-    @State private var renew = false
+    @State private var renew = true
 
     var body: some View {
         Page(title: "Apps") {

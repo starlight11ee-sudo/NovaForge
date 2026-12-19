@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum LogLevel { case info, ok, warn, bad }
 struct LogLine: Identifiable { let id = UUID(); let level: LogLevel; let text: String; let date = Date() }
@@ -14,6 +15,11 @@ final class AppModel: ObservableObject {
     @Published var appIDs: [AppIDInfo] = []
     @Published var tunnelConnected = false
     @Published var deviceConnected = false
+    /// True after Apple refuses a new development certificate because
+    /// the team already holds the maximum (code 7460). The UI then
+    /// offers "Revoke development certificates" so the user can free
+    /// a slot deliberately instead of being stuck at the error.
+    @Published var certificatesFull = false
     let pairing = PairingService()
     let apple = AppleLoginService()
     let engine = DeviceEngine()
@@ -34,9 +40,19 @@ final class AppModel: ObservableObject {
     private func run(_ label: String, _ work: @escaping () async throws -> Void) {
         guard !busy else { return }
         status = .running; message = label; progress = 0
+        // Keep the screen awake while connecting/signing/installing:
+        // auto-lock would suspend the app and stall the tunnel server.
+        UIApplication.shared.isIdleTimerDisabled = true
         Task {
             do { try await work(); status = .done; message = "Done"; progress = 1 }
-            catch { status = .failed; message = error.localizedDescription; append(.bad, "Error: \(error.localizedDescription)") }
+            catch {
+                status = .failed; message = error.localizedDescription
+                append(.bad, "Error: \(error.localizedDescription)")
+                if error.localizedDescription.contains("7460") {
+                    certificatesFull = true
+                }
+            }
+            UIApplication.shared.isIdleTimerDisabled = false
             refreshTunnelStatus()
         }
     }
@@ -89,10 +105,41 @@ final class AppModel: ObservableObject {
                 let cert = try await portal.certificate(team: team.id)
                 let info = try? DER.certInfo(cert.der)
                 let exp = info.map { Date(timeIntervalSince1970: TimeInterval($0.notAfter)).formatted(date: .abbreviated, time: .omitted) } ?? "?"
+                certificatesFull = false
                 append(.ok, "Development certificate ready: serial \(cert.serial.prefix(12)), expires \(exp)")
             } catch let e as PortalError where e.code == Portal.certsFull {
-                throw PortalError(message: "This team already has the most development certificates Apple allows (code 7460). They belong to other tools, so NovaForge does not revoke them by itself.", code: e.code)
+                certificatesFull = true
+                throw PortalError(message: "This team already has the most development certificates Apple allows (code 7460). Use \"Revoke development certificates\" to free a slot, then try again.", code: e.code)
             }
+        }
+    }
+
+    /// Revokes every development certificate on the team, then creates
+    /// NovaForge's own. Only ever called from the explicit revoke
+    /// button after the user confirms: apps signed with the revoked
+    /// certificates will stop working until they are re-signed.
+    func revokeCertificates() {
+        run("Revoking certificates") { [self] in
+            let portal = try await apple.portal()
+            let team = try await apple.team(portal)
+            let certs = try await portal.certificates(team: team.id)
+            let serials = certs.compactMap { c -> String? in
+                let serial = (c["serialNumber"] as? String)
+                    ?? (c["serialNum"] as? String) ?? ""
+                return serial.isEmpty ? nil : serial
+            }
+            if serials.isEmpty {
+                append(.warn, "Apple lists no development certificates to revoke")
+            }
+            for serial in serials {
+                try await portal.revoke(team: team.id, serial: serial)
+                append(.info, "Revoked certificate \(serial.prefix(12))")
+            }
+            certificatesFull = false
+            let cert = try await portal.certificate(team: team.id)
+            let info = try? DER.certInfo(cert.der)
+            let exp = info.map { Date(timeIntervalSince1970: TimeInterval($0.notAfter)).formatted(date: .abbreviated, time: .omitted) } ?? "?"
+            append(.ok, "Development certificate ready: serial \(cert.serial.prefix(12)), expires \(exp)")
         }
     }
 

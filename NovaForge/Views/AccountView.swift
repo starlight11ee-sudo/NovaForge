@@ -17,6 +17,16 @@ struct AccountView: View {
             PairingCard(pairing: model.pairing)
             TunnelCard(wg: model.engine.wg)
             AppleIDCard(apple: model.apple)
+            if model.certificatesFull {
+                Card {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Certificate limit reached").font(.headline)
+                        Text("Apple will not issue another development certificate for this team (code 7460). Revoke the existing certificates to free a slot; NovaForge will create a fresh one.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        CertificateRevokeButton()
+                    }
+                }
+            }
             Button("Activity log (\(model.log.count))") { showLog = true }.buttonStyle(GhostButtonStyle())
             Button("Diagnostics (crash, pairing & device log)") { showDiag = true }.buttonStyle(GhostButtonStyle())
         }

@@ -8,6 +8,7 @@ struct AppIDsView: View {
                 .buttonStyle(PrimaryButtonStyle()).disabled(model.busy)
             Button("Prepare signing certificate") { model.prepareCertificate() }
                 .buttonStyle(GhostButtonStyle()).disabled(model.busy)
+            CertificateRevokeButton()
             if model.appIDs.isEmpty {
                 Card { Text("Sign in first, then load your App IDs.").font(.footnote).foregroundStyle(.secondary) }
             } else {
@@ -28,5 +29,31 @@ struct AppIDsView: View {
                 }
             }
         }
+    }
+}
+
+/// Frees a development-certificate slot when Apple refuses a new
+/// certificate (code 7460). Revoking is destructive for apps signed
+/// with those certificates, so it always asks first.
+struct CertificateRevokeButton: View {
+    @EnvironmentObject var model: AppModel
+    @State private var showConfirm = false
+
+    var body: some View {
+        Button("Revoke development certificates") { showConfirm = true }
+            .buttonStyle(GhostButtonStyle()).disabled(model.busy)
+            .confirmationDialog(
+                "Revoke all development certificates?",
+                isPresented: $showConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Revoke and create a new certificate",
+                       role: .destructive) {
+                    model.revokeCertificates()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Apps signed with the current certificates will stop working until they are re-signed. NovaForge will create a fresh certificate right after revoking.")
+            }
     }
 }
