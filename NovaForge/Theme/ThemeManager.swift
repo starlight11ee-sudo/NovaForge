@@ -224,20 +224,25 @@ final class ThemeManager: ObservableObject {
             ? Color.black.opacity(0.85) : .white
     }
 
-    /// Tight same-hue gradient around the primary fill
-    /// (letter tiles, step connector, progress bar): the
-    /// fill lightened a touch at one end, deepened at the
-    /// other. Never a washed two-hue sweep.
+    /// Primary gradient like the Python UI button: the
+    /// theme's pale tone (a1) sweeping to its secondary
+    /// tone (a2) at 135 degrees, solid and bright with dark
+    /// ink text (e.g. pale ice to sky blue). A custom color
+    /// lightens toward white at the start; Normal is pale
+    /// blue to blue.
     func gradientStart(for scheme: ColorScheme) -> Color {
-        // Brighter top in light mode, like the Python UI
-        // primary button's pale-to-accent sweep.
-        Color(UIColor(primaryFill(for: scheme))
-            .mixed(with: .white, scheme == .light ? 0.38 : 0.14))
+        if customEnabled {
+            return Color(UIColor(customColor)
+                .mixed(with: .white, 0.45))
+        }
+        if let palette { return Color(UIColor(hex: palette.a1)) }
+        return Color(red: 0.85, green: 0.93, blue: 1.0)
     }
 
     func gradientEnd(for scheme: ColorScheme) -> Color {
-        Color(UIColor(primaryFill(for: scheme))
-            .mixed(with: .black, scheme == .light ? 0.08 : 0.14))
+        if customEnabled { return customColor }
+        if let palette { return Color(UIColor(hex: palette.a2)) }
+        return normalAccent(scheme)
     }
 
     /// Underline / progress glow tone (Python --gold).
@@ -250,7 +255,11 @@ final class ThemeManager: ObservableObject {
     /// Text on accent fills (letter tiles, logo tile):
     /// luminance-chosen against the actual fill.
     func inkColor(for scheme: ColorScheme) -> Color {
-        primaryText(for: scheme)
+        if !customEnabled, let palette {
+            return Color(UIColor(hex: palette.ink))
+        }
+        return luminance(of: gradientEnd(for: scheme)) > 0.45
+            ? Color.black.opacity(0.85) : .white
     }
 
     private func luminance(of color: Color) -> CGFloat {
@@ -287,7 +296,7 @@ final class ThemeManager: ObservableObject {
 
     /// Text on the primary button.
     func buttonText(for scheme: ColorScheme) -> Color {
-        primaryText(for: scheme)
+        inkColor(for: scheme)
     }
 
     func secondary(for scheme: ColorScheme) -> Color {
@@ -300,51 +309,51 @@ final class ThemeManager: ObservableObject {
     /// clear Python-style glass: no blur, just this
     /// low-opacity fill, so the artwork shows through while
     /// text stays readable over the shaded background.
-    /// OFF is semi-glass too (stronger fill over a light
-    /// material blur): the background colours still show
+    /// OFF is semi-glass too (stronger fill, no material):
+    /// the background colours still show
     /// through a little, like the Python UI cards, instead
     /// of solid opaque.
     func surfaceFill(for scheme: ColorScheme) -> Color {
-        if transparent {
-            return scheme == .dark
-                ? Color.black.opacity(0.42)
-                : Color.white.opacity(0.38)
+        // Python --g: rgba(10,14,20,.50), clear mode much
+        // lower. No gray material anywhere: the fill itself
+        // is blue-black glass, so artwork shows through.
+        if scheme == .dark {
+            return Color(red: 10 / 255, green: 14 / 255,
+                         blue: 20 / 255)
+                .opacity(transparent ? 0.34 : 0.52)
         }
-        return scheme == .dark
-            ? Color.black.opacity(0.52)
-            : Color.white.opacity(0.55)
+        return Color.white.opacity(transparent ? 0.44 : 0.62)
     }
 
-    /// Theme tint mixed into the glass, stronger when
-    /// transparent so the glass carries the theme colour.
+    /// Ghost-button fill: Python --g2 white 9% over the
+    /// artwork (clear glass, rim does the work).
+    func ghostFill(for scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color.white.opacity(transparent ? 0.05 : 0.09)
+            : Color.white.opacity(transparent ? 0.30 : 0.45)
+    }
+
+    /// Faint theme tint in the glass; kept very low so it
+    /// never muddies the blue-black fill.
     func surfaceTint(for scheme: ColorScheme) -> Color {
-        accentColor(for: scheme)
-            .opacity(transparent ? 0.06 : 0.05)
+        accentColor(for: scheme).opacity(0.02)
     }
 
-    /// Text-field fill, a touch stronger than cards so the
-    /// field stays obvious in transparent mode.
+    /// Text-field fill: Python --inp white 6%.
     func fieldFill(for scheme: ColorScheme) -> Color {
-        if transparent {
-            return scheme == .dark
-                ? Color.black.opacity(0.48)
-                : Color.white.opacity(0.50)
+        if scheme == .dark {
+            return Color.white.opacity(transparent ? 0.06 : 0.08)
         }
-        return scheme == .dark
-            ? Color.white.opacity(0.12)
-            : Color.white.opacity(0.65)
+        return Color.white.opacity(transparent ? 0.45 : 0.60)
     }
 
-    /// Bright rim for glass surfaces, like the edge light on
-    /// Liquid Glass; picks up a hint of the theme accent
-    /// when transparent.
+    /// Rim: Python --gb white 15% (20% in clear mode).
     func surfaceBorder(for scheme: ColorScheme) -> Color {
-        if transparent {
-            return accentColor(for: scheme).opacity(
-                scheme == .dark ? 0.40 : 0.35)
+        if scheme == .dark {
+            return Color.white.opacity(transparent ? 0.22 : 0.15)
         }
-        return scheme == .dark
-            ? Color.white.opacity(0.24)
-            : Color.black.opacity(0.10)
+        return transparent
+            ? accentColor(for: scheme).opacity(0.30)
+            : Color.black.opacity(0.08)
     }
 }

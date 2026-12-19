@@ -62,7 +62,7 @@ struct RootView: View {
             .animation(.easeInOut(duration: 0.2), value: tab)
         }
         .overlay(alignment: .bottom) {
-            VStack(spacing: 18) {
+            VStack(spacing: 8) {
                 if model.status != .idle {
                     ProgressDock()
                         .transition(.move(edge: .bottom)
@@ -71,7 +71,7 @@ struct RootView: View {
                 LiquidGlassTabBar(selection: $tab)
             }
             .padding(.horizontal, 14)
-            .padding(.bottom, 12)
+            .padding(.bottom, 8)
         }
         .animation(.easeInOut(duration: 0.25), value: model.status)
         .onAppear {
@@ -123,14 +123,13 @@ private extension RootView {
     }
 }
 
-/// Floating glass tab bar like the Python UI: a glass
-/// capsule bar hovering above the bottom edge, and the
-/// selected tab inside an oval pill that sits INSIDE the
-/// bar (slightly lighter glass, thin rim, accent icon and
-/// label). The pill slides between tabs with a spring and
-/// never extends past the bar. Unselected tabs are gray.
-/// In transparent mode the bar is clear glass and the
-/// artwork shows through, like the Python reference.
+/// Floating glass tab bar matched to the Python UI CSS:
+/// 6pt padding inside a capsule, buttons 8/7pt vertical
+/// padding, 23pt icon, 3pt gap, 10pt bold label, so the
+/// bar is about 65pt tall. The selected pill fills its
+/// whole segment width (wide oval, never a circle) with
+/// 6pt top/bottom insets, accent 20% fill, white 35% rim
+/// and a soft accent glow, sliding with a spring.
 struct LiquidGlassTabBar: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
@@ -142,74 +141,72 @@ struct LiquidGlassTabBar: View {
 
     var body: some View {
         GeometryReader { geo in
-            let segment = (geo.size.width - 16) / 5
+            let segment = (geo.size.width - 12) / 5
             ZStack(alignment: .topLeading) {
-                // The bar itself.
                 GlassSurface(shape: Capsule())
-                    .frame(height: 80)
+                    .frame(height: 65)
                     .shadow(color: .black.opacity(
-                                scheme == .dark ? 0.45 : 0.18),
-                            radius: 18, y: 8)
-                // Selected oval pill, fully inside the bar:
-                // 66 tall in the 80 bar, inset 3 from the
-                // segment edges, so it can never overflow
-                // the bar or the screen edge.
+                                scheme == .dark ? 0.52 : 0.18),
+                            radius: 17, y: 14)
                 pill
-                    .frame(width: segment - 6, height: 66)
-                    .offset(x: 8 + segment * CGFloat(selectedIndex) + 3,
-                            y: 7)
+                    .frame(width: segment, height: 53)
+                    .offset(x: 6 + segment * CGFloat(selectedIndex),
+                            y: 6)
                     .allowsHitTesting(false)
                 HStack(spacing: 0) {
                     ForEach(RootTab.allCases) { item in
                         Button {
-                            withAnimation(.spring(response: 0.42,
-                                                  dampingFraction: 0.80)) {
+                            withAnimation(.spring(response: 0.5,
+                                                  dampingFraction: 0.82)) {
                                 selection = item
                             }
                         } label: {
-                            VStack(spacing: 4) {
+                            VStack(spacing: 3) {
                                 Image(systemName: item.icon)
-                                    .font(.system(size: 24,
-                                                  weight: .semibold))
+                                    .font(.system(size: 21,
+                                                  weight: .regular))
+                                    .frame(height: 23)
+                                    .scaleEffect(selection == item
+                                                 ? 1.12 : 1)
+                                    .offset(y: selection == item
+                                            ? -1 : 0)
                                 Text(item.title)
-                                    .font(.footnote.weight(
-                                        selection == item
-                                        ? .bold : .semibold))
+                                    .font(.system(size: 10,
+                                                  weight: .bold))
                                     .lineLimit(1)
                             }
                             .foregroundStyle(
                                 selection == item
                                 ? theme.accent(for: scheme)
-                                : Color.primary.opacity(0.55))
-                            .frame(width: segment, height: 80)
+                                : Color.primary.opacity(0.60))
+                            .frame(width: segment, height: 65)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 6)
             }
         }
-        .frame(height: 80)
+        .frame(height: 65)
     }
 
     private var pill: some View {
         Capsule()
-            .fill(scheme == .dark
-                  ? Color.white.opacity(0.14)
-                  : Color.white.opacity(0.55))
-            .overlay(Capsule().fill(
-                theme.accentColor(for: scheme).opacity(0.10)))
+            .fill(theme.accentColor(for: scheme).opacity(0.20))
+            .overlay(Capsule().fill(LinearGradient(
+                stops: [
+                    .init(color: Color.white.opacity(0.13),
+                          location: 0),
+                    .init(color: Color.white.opacity(0),
+                          location: 0.44)],
+                startPoint: .topLeading, endPoint: .bottom)))
             .overlay(Capsule().strokeBorder(
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(
-                            scheme == .dark ? 0.55 : 0.90),
-                        theme.accentColor(for: scheme)
-                            .opacity(0.40),
-                        Color.white.opacity(0.20)],
-                    startPoint: .top, endPoint: .bottom),
-                lineWidth: 1.2))
+                Color.white.opacity(scheme == .dark ? 0.35 : 0.65),
+                lineWidth: 1))
+            .shadow(color: theme.accentColor(for: scheme)
+                        .opacity(0.28),
+                    radius: 11, y: 4)
     }
 }
 
@@ -235,16 +232,16 @@ struct ProgressDock: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
                 Circle().fill(dotColor).frame(width: 9, height: 9)
                 Text(model.message)
-                    .font(.footnote.weight(.semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 Text("\(percent)%")
-                    .font(.footnote.weight(.semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Color.primary.opacity(0.85))
             }
             GeometryReader { geo in
@@ -269,9 +266,10 @@ struct ProgressDock: View {
                                * min(max(model.progress, 0), 1))
                 }
             }
-            .frame(height: 5)
+            .frame(height: 4)
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.top, 9).padding(.bottom, 10)
         .background {
             GlassSurface(shape: RoundedRectangle(
                 cornerRadius: 24, style: .continuous))
@@ -297,7 +295,7 @@ struct Page<Content: View>: View {
                 content()
             }
             .padding(.horizontal, 16).padding(.top, 8)
-            .padding(.bottom, model.status == .idle ? 142 : 230)
+            .padding(.bottom, model.status == .idle ? 110 : 190)
         }
         .scrollContentBackground(.hidden)
     }

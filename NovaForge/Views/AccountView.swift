@@ -154,11 +154,9 @@ struct AppearanceSelector: View {
 
     private var lens: some View {
         Capsule()
-            .fill(.ultraThinMaterial)
-            .overlay(Capsule().fill(
-                scheme == .dark
-                ? Color.white.opacity(0.18)
-                : Color.white.opacity(0.55)))
+            .fill(scheme == .dark
+                  ? Color.white.opacity(0.09)
+                  : Color.white.opacity(0.55))
             .overlay(Capsule().fill(
                 theme.accentColor(for: scheme).opacity(0.12)))
             .overlay(Capsule().strokeBorder(

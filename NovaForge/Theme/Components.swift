@@ -59,35 +59,38 @@ struct ThemedBackground: View {
 }
 
 /// Glass surface shared by cards, ghost buttons, dock and
-/// tab bar. Transparent ON is clear glass like the Python
-/// UI: no material blur, just a low-opacity dark/light fill
-/// so the theme artwork shows through, with a bright rim.
-/// OFF is semi-glass: a light material blur plus a stronger
-/// fill, so background colours still show through a little
-/// like the Python UI cards. Decorative only: never
-/// intercepts taps.
+/// tab bar, matched to the Python UI CSS: blue-black fill
+/// rgba(10,14,20,.52) (clearer when Transparent is on),
+/// a white highlight gradient fading by 44% at the top,
+/// and a 1px white 15% rim. No system material: that
+/// rendered as opaque gray and hid the artwork. Ghost
+/// buttons use the lighter Python --g2 fill instead.
+/// Decorative only: never intercepts taps.
 struct GlassSurface<S: InsettableShape>: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
     let shape: S
+    var ghost: Bool = false
 
     var body: some View {
         ZStack {
-            if !theme.transparent {
-                shape.fill(.ultraThinMaterial)
+            shape.fill(ghost ? theme.ghostFill(for: scheme)
+                             : theme.surfaceFill(for: scheme))
+            if !ghost {
+                shape.fill(theme.surfaceTint(for: scheme))
             }
-            shape.fill(theme.surfaceFill(for: scheme))
-            shape.fill(theme.surfaceTint(for: scheme))
+            // Python --hl highlight.
+            shape.fill(LinearGradient(
+                stops: [
+                    .init(color: Color.white.opacity(
+                        scheme == .dark ? 0.13 : 0.35),
+                          location: 0),
+                    .init(color: Color.white.opacity(0),
+                          location: 0.44)],
+                startPoint: .topLeading, endPoint: .bottom))
         }
         .overlay(shape.strokeBorder(
             theme.surfaceBorder(for: scheme), lineWidth: 1))
-        .overlay(shape.strokeBorder(
-            LinearGradient(
-                colors: [Color.white.opacity(
-                             scheme == .dark ? 0.35 : 0.65),
-                         Color.white.opacity(0.05)],
-                startPoint: .top, endPoint: .bottom),
-            lineWidth: 1))
         .allowsHitTesting(false)
     }
 }
@@ -96,7 +99,7 @@ struct GlassSurface<S: InsettableShape>: View {
 /// transparent toggle, like the Python UI cards.
 struct Card<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
-    var padding: CGFloat = 16
+    var padding: CGFloat = 18
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -105,10 +108,10 @@ struct Card<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 GlassSurface(shape: RoundedRectangle(
-                    cornerRadius: 28, style: .continuous))
+                    cornerRadius: 30, style: .continuous))
             }
-            .shadow(color: .black.opacity(scheme == .dark ? 0.35 : 0.10),
-                    radius: 14, y: 8)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.52 : 0.12),
+                    radius: 17, y: 14)
     }
 }
 
@@ -192,7 +195,7 @@ struct AppHeader: View {
                         Text("N")
                             .font(.system(size: 20, weight: .bold,
                                           design: .rounded))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(theme.inkColor(for: scheme))
                     }
                 }
             }
@@ -264,44 +267,48 @@ struct StepHeader: View {
     }
 }
 
-/// Primary button: clean solid theme accent (tight
-/// same-hue shading top to bottom, never a washed two-hue
-/// sweep) with luminance-chosen readable text, one
-/// consistent height and capsule radius everywhere.
+/// Primary button like the Python UI: solid bright
+/// a1-to-a2 gradient at 135 degrees, dark ink text,
+/// inset top highlight, soft accent glow. Never washed
+/// or transparent; disabled only dims a little.
 struct PrimaryButtonStyle: ButtonStyle {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline.weight(.semibold))
+            .font(.system(size: 15, weight: .bold))
             .foregroundStyle(theme.buttonText(for: scheme))
             .padding(.horizontal, 18)
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .frame(maxWidth: .infinity, minHeight: 48)
             .background(
                 LinearGradient(
                     colors: [theme.gradientStart(for: scheme),
-                             theme.primaryFill(for: scheme),
                              theme.gradientEnd(for: scheme)],
-                    startPoint: .top, endPoint: .bottom)
-                    .opacity(enabled ? 1 : 0.4),
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing)
+                    .opacity(enabled ? 0.97 : 0.60),
                 in: Capsule())
             .overlay(Capsule().strokeBorder(
-                Color.white.opacity(0.35), lineWidth: 1))
+                LinearGradient(
+                    colors: [Color.white.opacity(0.65),
+                             Color.black.opacity(0.18)],
+                    startPoint: .top, endPoint: .bottom),
+                lineWidth: 1))
             .overlay(Capsule().fill(
                 Color.black.opacity(
                     configuration.isPressed ? 0.12 : 0)))
-            .shadow(color: theme.primaryFill(for: scheme)
-                        .opacity(scheme == .dark ? 0.35 : 0.25),
-                    radius: 10, y: 5)
+            .shadow(color: theme.gradientStart(for: scheme)
+                        .opacity(0.28),
+                    radius: 13, y: 10)
             .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.easeOut(duration: 0.15),
                        value: configuration.isPressed)
     }
 }
 
-/// Secondary button: frosted glass with a visible rim,
+/// Secondary button: clear glass (Python --g2) with a rim,
 /// same height and radius as the primary button.
 struct GhostButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var scheme
@@ -311,8 +318,8 @@ struct GhostButtonStyle: ButtonStyle {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.primary)
             .padding(.horizontal, 18)
-            .frame(maxWidth: .infinity, minHeight: 50)
-            .background { GlassSurface(shape: Capsule()) }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background { GlassSurface(shape: Capsule(), ghost: true) }
             .overlay(Capsule().fill(
                 Color.primary.opacity(
                     configuration.isPressed ? 0.08 : 0)))
@@ -334,8 +341,8 @@ struct SmallPillButtonStyle: ButtonStyle {
         configuration.label
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.primary)
-            .padding(.vertical, 9).padding(.horizontal, 20)
-            .background { GlassSurface(shape: Capsule()) }
+            .padding(.vertical, 9).padding(.horizontal, 16)
+            .background { GlassSurface(shape: Capsule(), ghost: true) }
             .opacity(enabled ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
