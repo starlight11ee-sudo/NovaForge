@@ -55,7 +55,7 @@ struct AccountView: View {
                     Toggle("Transparent", isOn: $theme.transparent)
                         .font(.subheadline)
                         .foregroundStyle(.primary)
-                    Text("Cards, buttons, dock and tab bar turn frosted glass and the theme artwork glows through the blur.")
+                    Text("Cards, buttons, dock and tab bar turn clear glass and the theme artwork shows through, like the Python UI.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
@@ -276,9 +276,19 @@ struct ThemeChip: View {
                     .frame(height: 84)
                     .frame(maxWidth: .infinity)
                     .overlay {
+                        // Decorative only. The artwork is portrait
+                        // (560x995), so scaledToFill into this wide
+                        // 84pt frame overflows ~98pt above and
+                        // below; clipped() hides that visually but
+                        // NOT for hit testing, so without this the
+                        // overflowing image of the chip BELOW ate
+                        // taps meant for this chip (and for the
+                        // appearance selector above the grid) —
+                        // taps seemed to land below the finger.
                         if let img = palette.bgImage {
                             Image(uiImage: img).resizable()
                                 .scaledToFill()
+                                .allowsHitTesting(false)
                         } else {
                             LinearGradient(
                                 colors: [Color(UIColor(hex: palette.a1)),
@@ -317,6 +327,8 @@ struct ThemeChip: View {
                         ? Color(UIColor(hex: palette.act))
                         : Color.clear,
                         lineWidth: 2))
+            .contentShape(RoundedRectangle(cornerRadius: 24,
+                                           style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -377,6 +389,8 @@ struct NormalChip: View {
                         ? theme.accentColor(for: scheme)
                         : Color.clear,
                         lineWidth: 2))
+            .contentShape(RoundedRectangle(cornerRadius: 24,
+                                           style: .continuous))
         }
         .buttonStyle(.plain)
     }

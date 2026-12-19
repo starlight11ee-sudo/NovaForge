@@ -295,16 +295,16 @@ final class ThemeManager: ObservableObject {
 
     // MARK: Surfaces (solid vs transparent glass)
 
-    /// Tint laid over the frosted material blur (the blur is
-    /// always there — see GlassSurface). Transparent ON is
-    /// lighter glass: artwork glows through the frost but
-    /// text stays fully readable. OFF is more solid. A
-    /// surface is never fully clear in either mode.
+    /// Surface fill (see GlassSurface). Transparent ON is
+    /// clear Python-style glass: no blur, just this
+    /// low-opacity fill, so the artwork shows through while
+    /// text stays readable over the shaded background.
+    /// OFF lays a stronger fill over frosted material.
     func surfaceFill(for scheme: ColorScheme) -> Color {
         if transparent {
             return scheme == .dark
-                ? Color.black.opacity(0.22)
-                : Color.white.opacity(0.30)
+                ? Color.black.opacity(0.32)
+                : Color.white.opacity(0.28)
         }
         return scheme == .dark
             ? Color.black.opacity(0.42)
@@ -315,7 +315,7 @@ final class ThemeManager: ObservableObject {
     /// transparent so the glass carries the theme colour.
     func surfaceTint(for scheme: ColorScheme) -> Color {
         accentColor(for: scheme)
-            .opacity(transparent ? 0.10 : 0.05)
+            .opacity(transparent ? 0.06 : 0.05)
     }
 
     /// Text-field fill, a touch stronger than cards so the
@@ -323,8 +323,8 @@ final class ThemeManager: ObservableObject {
     func fieldFill(for scheme: ColorScheme) -> Color {
         if transparent {
             return scheme == .dark
-                ? Color.black.opacity(0.30)
-                : Color.white.opacity(0.55)
+                ? Color.black.opacity(0.38)
+                : Color.white.opacity(0.45)
         }
         return scheme == .dark
             ? Color.white.opacity(0.10)

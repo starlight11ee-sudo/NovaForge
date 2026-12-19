@@ -58,13 +58,12 @@ struct ThemedBackground: View {
     }
 }
 
-/// Frosted Liquid Glass surface shared by cards, ghost
-/// buttons, dock and tab bar. The material blur is always
-/// present: Transparent ON uses the thinner material with a
-/// lighter tint so the artwork glows through the frost,
-/// OFF is more solid. Never fully clear, so text on it is
-/// always readable. A bright rim and a top edge highlight
-/// give the glass its edge light.
+/// Glass surface shared by cards, ghost buttons, dock and
+/// tab bar. Transparent ON is clear glass like the Python
+/// UI: no material blur, just a low-opacity dark/light fill
+/// so the theme artwork shows through, with a bright rim.
+/// OFF is solid frosted glass (material blur + stronger
+/// fill). Decorative only: never intercepts taps.
 struct GlassSurface<S: InsettableShape>: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
@@ -72,9 +71,7 @@ struct GlassSurface<S: InsettableShape>: View {
 
     var body: some View {
         ZStack {
-            if theme.transparent {
-                shape.fill(.ultraThinMaterial)
-            } else {
+            if !theme.transparent {
                 shape.fill(.thinMaterial)
             }
             shape.fill(theme.surfaceFill(for: scheme))
@@ -89,6 +86,7 @@ struct GlassSurface<S: InsettableShape>: View {
                          Color.white.opacity(0.05)],
                 startPoint: .top, endPoint: .bottom),
             lineWidth: 1))
+        .allowsHitTesting(false)
     }
 }
 
@@ -198,6 +196,7 @@ struct AppHeader: View {
             }
             .frame(width: 44, height: 44)
             .clipShape(Circle())
+            .allowsHitTesting(false)
             .overlay(Circle().strokeBorder(
                 theme.accentColor(for: scheme).opacity(0.55),
                 lineWidth: 1))
@@ -293,6 +292,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .shadow(color: theme.primaryFill(for: scheme)
                         .opacity(scheme == .dark ? 0.35 : 0.25),
                     radius: 10, y: 5)
+            .contentShape(Capsule())
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.15),
                        value: configuration.isPressed)
@@ -317,6 +317,7 @@ struct GhostButtonStyle: ButtonStyle {
             .shadow(color: .black.opacity(
                         scheme == .dark ? 0.30 : 0.10),
                     radius: 8, y: 4)
+            .contentShape(Capsule())
             .opacity(enabled ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.15),
@@ -393,6 +394,7 @@ struct AppIconView: View {
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.24,
                                     style: .continuous))
+        .allowsHitTesting(false)
         .overlay(
             RoundedRectangle(cornerRadius: size * 0.24,
                              style: .continuous)
