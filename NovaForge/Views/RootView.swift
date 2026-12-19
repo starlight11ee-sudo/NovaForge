@@ -84,8 +84,10 @@ struct RootView: View {
 }
 
 /// Floating Liquid Glass style tab bar: a blurred glass capsule
-/// hovering above the bottom edge, accent pill on the selected
-/// tab, like the current iOS tab bars.
+/// hovering above the bottom edge. The selected tab gets a
+/// light glass pill that slides between tabs (matched geometry
+/// + spring), icon and label in the accent color on the pill,
+/// the rest gray — like the current iOS tab bars.
 struct LiquidGlassTabBar: View {
     @EnvironmentObject var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
@@ -96,8 +98,8 @@ struct LiquidGlassTabBar: View {
         HStack(spacing: 2) {
             ForEach(RootTab.allCases) { item in
                 Button {
-                    withAnimation(.spring(response: 0.35,
-                                          dampingFraction: 0.8)) {
+                    withAnimation(.spring(response: 0.38,
+                                          dampingFraction: 0.82)) {
                         selection = item
                     }
                 } label: {
@@ -106,16 +108,36 @@ struct LiquidGlassTabBar: View {
                             .font(.system(size: 19, weight: .semibold))
                         Text(item.title)
                             .font(.caption2.weight(.semibold))
+                            .lineLimit(1)
                     }
                     .foregroundStyle(selection == item
-                                     ? theme.buttonText(for: scheme)
-                                     : Color.primary.opacity(0.65))
+                                     ? theme.accent(for: scheme)
+                                     : Color.primary.opacity(0.55))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 8)
                     .background {
                         if selection == item {
                             Capsule()
-                                .fill(theme.accentColor)
+                                .fill(.ultraThinMaterial)
+                                .overlay(
+                                    Capsule().fill(
+                                        scheme == .dark
+                                        ? Color.white.opacity(0.16)
+                                        : Color.white.opacity(0.65)))
+                                .overlay(
+                                    Capsule().fill(
+                                        theme.accentColor
+                                            .opacity(0.14)))
+                                .overlay(
+                                    Capsule().strokeBorder(
+                                        Color.white.opacity(
+                                            scheme == .dark
+                                            ? 0.35 : 0.9),
+                                        lineWidth: 1))
+                                .shadow(color: .black.opacity(
+                                            scheme == .dark
+                                            ? 0.35 : 0.12),
+                                        radius: 8, y: 3)
                                 .matchedGeometryEffect(id: "tab-pill",
                                                        in: pill)
                         }
@@ -160,8 +182,8 @@ struct ProgressDock: View {
     private var dotColor: Color {
         switch model.status {
         case .idle: return .secondary
-        case .running: return theme.accent(for: scheme)
-        case .done: return .green
+        case .running: return theme.accentColor
+        case .done: return ThemeManager.mint
         case .failed: return .red
         }
     }
@@ -180,7 +202,8 @@ struct ProgressDock: View {
                     .foregroundStyle(Color.primary.opacity(0.85))
             }
             ProgressView(value: min(max(model.progress, 0), 1))
-                .tint(theme.accent(for: scheme))
+                .tint(model.status == .done ? ThemeManager.mint
+                      : theme.accentColor)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background {

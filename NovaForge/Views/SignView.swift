@@ -42,60 +42,46 @@ struct SignView: View {
             }
 
             if !library.items.isEmpty {
-                Card(padding: 4) {
-                    List {
-                        ForEach(library.items) { item in
-                            Button {
-                                selected = item
-                            } label: {
-                                HStack(spacing: 12) {
-                                    AppIconView(
-                                        name: item.displayName,
-                                        iconData: library
-                                            .iconData(for: item),
-                                        size: 44)
-                                    VStack(alignment: .leading,
-                                           spacing: 2) {
-                                        Text(item.displayName)
-                                            .font(.body
-                                                .weight(.semibold))
-                                            .foregroundStyle(.primary)
-                                            .lineLimit(1)
-                                        Text(detail(for: item))
-                                            .font(.caption)
-                                            .foregroundStyle(
-                                                .secondary)
-                                            .lineLimit(1)
-                                    }
-                                    Spacer()
-                                    if selected?.id == item.id {
-                                        Image(systemName:
-                                            "checkmark.circle.fill")
-                                            .foregroundStyle(.green)
-                                    }
+                VStack(spacing: 8) {
+                    ForEach(library.items) { item in
+                        SwipeDeleteRow(
+                            onTap: { selected = item },
+                            onDelete: {
+                                if selected?.id == item.id {
+                                    selected = nil
                                 }
-                                .contentShape(Rectangle())
+                                library.delete(item)
                             }
-                            .buttonStyle(.plain)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                            .swipeActions(edge: .trailing) {
-                                Button(role: .destructive) {
-                                    if selected?.id == item.id {
-                                        selected = nil
-                                    }
-                                    library.delete(item)
-                                } label: {
-                                    Label("Delete",
-                                          systemImage: "trash")
+                        ) {
+                            HStack(spacing: 12) {
+                                AppIconView(
+                                    name: item.displayName,
+                                    iconData: library
+                                        .iconData(for: item),
+                                    size: 44)
+                                VStack(alignment: .leading,
+                                       spacing: 2) {
+                                    Text(item.displayName)
+                                        .font(.body
+                                            .weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                    Text(detail(for: item))
+                                        .font(.caption)
+                                        .foregroundStyle(
+                                            .secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                if selected?.id == item.id {
+                                    Image(systemName:
+                                        "checkmark.circle.fill")
+                                        .foregroundStyle(
+                                            ThemeManager.mint)
                                 }
                             }
                         }
                     }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
-                    .scrollDisabled(true)
-                    .frame(height: CGFloat(library.items.count) * 68)
                 }
             }
 
@@ -134,5 +120,148 @@ struct SignView: View {
         let date = item.dateAdded.formatted(
             date: .abbreviated, time: .omitted)
         return "\(size) · \(date)"
+    }
+}
+
+/// iOS-style swipe-to-delete row: dragging left slides the row
+/// and reveals a round red trash button; a full swipe expands
+/// it into a red pill and deletes on release. Tap selects, or
+/// closes the row when it is open. Only horizontally-dominant
+/// drags move the row, so vertical page scrolling still works.
+struct SwipeDeleteRow<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    let onTap: () -> Void
+    let onDelete: () -> Void
+    @ViewBuilder var content: () -> Content
+
+    @State private var offset: CGFloat = 0
+    @State private var dragStart: CGFloat = 0
+    @State private var axisLocked: Bool? = nil  // true = horizontal
+    @State private var deleting = false
+
+    private let openWidth: CGFloat = 76
+    private let deleteThreshold: CGFloat = 170
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .trailing) {
+                // Red circle that grows into a pill on full swipe.
+                if offset < -4 {
+                    Capsule()
+                        .fill(Color(red: 1.0, green: 0.23,
+                                    blue: 0.19))
+                        .frame(width: max(52, min(geo.size.width,
+                                                  -offset)),
+                               height: 52)
+                        .overlay(alignment: .trailing) {
+                            Button { deleteRow(width: geo.size.width) }
+                                label: {
+                                    Image(systemName: "trash")
+                                        .font(.system(size: 19,
+                                                      weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 52, height: 52)
+                                        .contentShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                        }
+                        .padding(.trailing, 6)
+                }
+                content()
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity,
+                           alignment: .leading)
+                    .background {
+                        RoundedRectangle(cornerRadius: 22,
+                                         style: .continuous)
+                            .fill(.ultraThinMaterial)
+                            .overlay(
+                                RoundedRectangle(
+                                    cornerRadius: 22,
+                                    style: .continuous)
+                                    .fill(scheme == .dark
+                                          ? Color.black
+                                              .opacity(0.38)
+                                          : Color.white
+                                              .opacity(0.55)))
+                    }
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 22,
+                                         style: .continuous)
+                            .strokeBorder(
+                                scheme == .dark
+                                ? Color.white.opacity(0.20)
+                                : Color.black.opacity(0.08),
+                                lineWidth: 1))
+                    .offset(x: offset)
+                    .contentShape(RoundedRectangle(
+                        cornerRadius: 22, style: .continuous))
+                    .onTapGesture {
+                        if offset < -4 {
+                            withAnimation(.spring(
+                                response: 0.32,
+                                dampingFraction: 0.85)) {
+                                offset = 0
+                            }
+                        } else {
+                            onTap()
+                        }
+                    }
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 14)
+                            .onChanged { value in
+                                if axisLocked == nil {
+                                    axisLocked =
+                                        abs(value.translation.width)
+                                        > abs(value.translation.height)
+                                            * 1.4
+                                    dragStart = offset
+                                }
+                                guard axisLocked == true,
+                                      !deleting else { return }
+                                let proposed = dragStart
+                                    + value.translation.width
+                                offset = min(0, max(
+                                    -geo.size.width, proposed))
+                            }
+                            .onEnded { value in
+                                let wasHorizontal =
+                                    axisLocked == true
+                                axisLocked = nil
+                                guard wasHorizontal,
+                                      !deleting else { return }
+                                if offset < -deleteThreshold
+                                    || value.predictedEndTranslation
+                                        .width < -260 {
+                                    deleteRow(width: geo.size.width)
+                                } else if offset < -48 {
+                                    withAnimation(.spring(
+                                        response: 0.32,
+                                        dampingFraction: 0.85)) {
+                                        offset = -openWidth
+                                    }
+                                } else {
+                                    withAnimation(.spring(
+                                        response: 0.32,
+                                        dampingFraction: 0.85)) {
+                                        offset = 0
+                                    }
+                                }
+                            })
+            }
+        }
+        .frame(height: 64)
+    }
+
+    private func deleteRow(width: CGFloat) {
+        guard !deleting else { return }
+        deleting = true
+        withAnimation(.easeIn(duration: 0.22)) {
+            offset = -width - 24
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+            onDelete()
+        }
     }
 }

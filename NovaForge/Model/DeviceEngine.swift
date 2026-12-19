@@ -33,11 +33,19 @@ final class DeviceEngine {
     /// Idempotent: starts the WireGuard loopback server if it is
     /// not already listening.
     func ensureTunnelServer() {
-        if wg.isRunning { return }
+        // Always ask WGLoop, even when isRunning: start() is a
+        // no-op while the receive loop is alive, but rebinds
+        // the socket when the loop died (e.g. across a
+        // suspend/resume). Returning early here on isRunning
+        // alone left a dead loop unlistened-to forever.
+        let wasRunning = wg.isRunning
         let started = wg.start()
-        Diagnostics.logDevice(
-            "wg: ensure server -> \(started ? "listening" : "failed")"
-            + (wg.lastError.map { " (\($0))" } ?? ""))
+        if !wasRunning || !started {
+            Diagnostics.logDevice(
+                "wg: ensure server -> "
+                + "\(started ? "listening" : "failed")"
+                + (wg.lastError.map { " (\($0))" } ?? ""))
+        }
     }
 
     // MARK: - Session

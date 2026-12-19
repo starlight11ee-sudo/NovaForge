@@ -90,20 +90,27 @@ final class ThemeManager: ObservableObject {
         return (r, g, b)
     }
 
-    /// Accent for text/icons. In light mode a pale accent (like
-    /// the default mint) is pulled darker so it stays readable
-    /// on the washed background; fills keep the raw color.
+    /// Light mint used for "done / linked" dots and the progress
+    /// dock, matching the header Phone/Apple dots.
+    static let mint = Color(red: 0.24, green: 0.91, blue: 0.65)
+
+    /// Accent for small text/icons only. In light mode a very
+    /// pale accent is pulled slightly darker so it stays
+    /// readable on the washed background. Fills (buttons, tab
+    /// pill, progress bar) always keep the raw custom color,
+    /// so a mint choice stays light mint, never dark teal.
     func accent(for scheme: ColorScheme) -> Color {
         guard scheme == .light else { return accentColor }
         let (r, g, b) = accentRGB
         let luminance = 0.299 * r + 0.587 * g + 0.114 * b
-        guard luminance > 0.55 else { return accentColor }
-        let t: CGFloat = 0.45
+        guard luminance > 0.72 else { return accentColor }
+        let t: CGFloat = 0.28
         return Color(red: Double(r * (1 - t)),
                      green: Double(g * (1 - t)),
                      blue: Double(b * (1 - t)))
     }
 
+    /// Fill is the custom color exactly as picked.
     func buttonFill(for scheme: ColorScheme) -> Color { accentColor }
 
     /// Dark text on a light accent, white text on a dark one.

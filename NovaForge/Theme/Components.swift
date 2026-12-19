@@ -78,7 +78,7 @@ struct StatusPill: View {
     var done: Bool = false
 
     private var color: Color {
-        done ? Color(red: 0.16, green: 0.85, blue: 0.55)
+        done ? ThemeManager.mint
              : Color(red: 1.0, green: 0.42, blue: 0.49)
     }
 
@@ -115,21 +115,29 @@ struct AppHeader: View {
                     theme.accentColor
                 }
             }
-            .frame(width: 46, height: 46)
+            .frame(width: 44, height: 44)
             .clipShape(Circle())
             .overlay(Circle().strokeBorder(
                 Color.primary.opacity(0.25), lineWidth: 1))
             VStack(alignment: .leading, spacing: 2) {
                 Text("NovaForge")
-                    .font(.system(size: 20, weight: .semibold,
+                    .font(.system(size: 19, weight: .semibold,
                                   design: .serif))
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text("SIGN · INSTALL")
                     .font(.caption2.weight(.semibold))
-                    .tracking(2)
+                    .tracking(1.6)
                     .foregroundStyle(Color.primary.opacity(0.6))
+                    .lineLimit(1)
             }
-            Spacer(minLength: 8)
+            // Never let the pills squeeze the name into wrapping
+            // ("NovaForg/e"): the title block keeps its natural
+            // one-line width and the spacer absorbs the rest.
+            .fixedSize(horizontal: true, vertical: false)
+            .layoutPriority(1)
+            Spacer(minLength: 4)
             HeaderDotPill(label: "Phone", ok: model.deviceConnected)
             HeaderDotPill(label: "Apple", ok: appleOK)
         }
@@ -142,7 +150,7 @@ struct HeaderDotPill: View {
     var body: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(ok ? Color(red: 0.16, green: 0.85, blue: 0.55)
+                .fill(ok ? ThemeManager.mint
                          : Color(red: 1.0, green: 0.42, blue: 0.49))
                 .frame(width: 8, height: 8)
             Text(label)
@@ -150,6 +158,7 @@ struct HeaderDotPill: View {
                 .foregroundStyle(Color.primary.opacity(0.85))
         }
         .padding(.horizontal, 11).padding(.vertical, 6)
+        .fixedSize(horizontal: true, vertical: false)
         .background(.ultraThinMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(
             Color.primary.opacity(0.20), lineWidth: 1))

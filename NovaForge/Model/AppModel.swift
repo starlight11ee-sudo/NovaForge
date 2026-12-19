@@ -79,7 +79,15 @@ final class AppModel: ObservableObject {
                 "tunnel: \(result.connected ? "connected" : "not connected") (\(result.detail))")
         }
         deviceConnected = engine.isConnected
-        if linkPending && isForeground { startAutoLink() }
+        if linkPending {
+            // Hold keep-alive from the moment the link is
+            // pending (launch included), so the loopback
+            // server is already answering when the user
+            // leaves for the WireGuard app and turns the
+            // tunnel on — handshake done before they return.
+            startLinkKeepAlive()
+            if isForeground { startAutoLink() }
+        }
     }
 
     // MARK: - Automatic phone link
@@ -88,6 +96,9 @@ final class AppModel: ObservableObject {
     private var keepAliveTask: Task<Void, Never>?
     private var linkKeepAliveActive = false
     private var isForeground = true
+    /// When the current link wait began (launch/foreground),
+    /// for timing lines in Diagnostics.
+    private var linkWaitStart = Date()
 
     private var signedIn: Bool {
         if case .signedIn = apple.phase { return true }
@@ -102,18 +113,30 @@ final class AppModel: ObservableObject {
     }
 
     func appLaunched() {
+        linkWaitStart = Date()
         engine.ensureTunnelServer()
+        if linkPending { startLinkKeepAlive() }
         refreshTunnelStatus()
-        if linkPending {
-            startLinkKeepAlive()
-            startAutoLink()
-        }
+        if linkPending { startAutoLink() }
     }
 
     func appBecameActive() {
         isForeground = true
+        linkWaitStart = Date()
+        // Rebind proactively if the receive loop died while
+        // backgrounded, then attempt the link right away.
         engine.ensureTunnelServer()
+        if linkPending { startLinkKeepAlive() }
         refreshTunnelStatus()
+        // If the retry loop is only sleeping between attempts,
+        // restart it so this foreground return tries now, not
+        // after the remaining sleep. An attempt already in
+        // flight is left alone (no double device sessions).
+        if linkPending && !autoLinking {
+            autoLinkTask?.cancel()
+            autoLinkTask = nil
+            startAutoLink()
+        }
         Diagnostics.logDevice(
             "link: foreground, tunnel="
             + "\(tunnelConnected), linked=\(deviceConnected), "
@@ -159,6 +182,14 @@ final class AppModel: ObservableObject {
                         let session = try await self.engine.connect(
                             record: self.pairing.record)
                         self.deviceConnected = true
+                        Diagnostics.logDevice(
+                            "link: linked in "
+                            + String(format: "%.1f",
+                                     Date().timeIntervalSince(
+                                         self.linkWaitStart))
+                            + "s after launch/foreground, "
+                            + "attempt \(attempt), wg handshakes="
+                            + "\(self.engine.wg.handshakes)")
                         self.append(.ok, "Connected to "
                             + "\(session.deviceName.isEmpty ? "this iPhone" : session.deviceName)"
                             + " (\(session.serviceNames.count) services)")
@@ -171,10 +202,24 @@ final class AppModel: ObservableObject {
                     }
                     self.autoLinking = false
                 }
-                // Sensible retry pace; WireGuard also retries its
-                // handshake every few seconds on its own.
-                let wait: UInt64 = attempt < 5 ? 4_000_000_000
-                                               : 12_000_000_000
+                // Fast first retries so the link lands on the
+                // first try back in the app: poll quickly
+                // while the tunnel is not detected yet, then
+                // 1s/1s/2s/4s/8s after failed attempts (a
+                // failed attempt can mean the handshake had
+                // not completed a moment earlier).
+                let wait: UInt64
+                if attempt == 0 {
+                    wait = 500_000_000
+                } else {
+                    switch attempt {
+                    case 1, 2: wait = 1_000_000_000
+                    case 3: wait = 2_000_000_000
+                    case 4: wait = 4_000_000_000
+                    case 5: wait = 8_000_000_000
+                    default: wait = 12_000_000_000
+                    }
+                }
                 try? await Task.sleep(nanoseconds: wait)
             }
             self?.autoLinking = false
