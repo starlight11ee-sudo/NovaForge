@@ -15,9 +15,6 @@ public enum NovaLog {
     }
 }
 
-public struct HTTPResult {
-    public let status: Int
-
 /// Plist parsing/serializing plus tolerant accessors for the untyped
 /// dictionaries Apple answers with (also handy for JSON dictionaries, whose
 /// values bridge the same way: NSString/NSNumber/NSArray/NSDictionary).

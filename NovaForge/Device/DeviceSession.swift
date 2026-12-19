@@ -1372,10 +1372,14 @@ private final class DeviceServiceConn {
         if body.isEmpty {
             throw DeviceSessionError("could not encode service request")
         }
-        var frame = Data([UInt8((body.count >> 24) & 0xFF),
-                          UInt8((body.count >> 16) & 0xFF),
-                          UInt8((body.count >> 8) & 0xFF),
-                          UInt8(body.count & 0xFF)])
+        let count = body.count
+        let header: [UInt8] = [
+            UInt8((count >> 24) & 0xFF),
+            UInt8((count >> 16) & 0xFF),
+            UInt8((count >> 8) & 0xFF),
+            UInt8(count & 0xFF),
+        ]
+        var frame = Data(header)
         frame.append(body)
         try conn.writeAll(frame)
     }
