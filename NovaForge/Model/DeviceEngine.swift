@@ -746,6 +746,7 @@ final class DeviceEngine {
     /// the session so debugserver appears, launch the app and
     /// attach. Served apps keep being served on JIT's own thread.
     func enableJIT(app: InstalledApp,
+                   script override: JITScript? = nil,
                    record: PairingRecord?,
                    log: @escaping LogSink,
                    progress: @escaping Progress) async throws {
@@ -756,7 +757,7 @@ final class DeviceEngine {
         }
         stage(0.05, "Connecting to the phone")
         var session = try await connect(record: record)
-        let script = JIT.scriptFor(name: app.name, bundleID: app.ident)
+        let script = override ?? JIT.scriptFor(name: app.name, bundleID: app.ident)
         stage(0.10, "Checking the developer disk image")
         var have = true
         do {
