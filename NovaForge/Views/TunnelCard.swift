@@ -27,7 +27,7 @@ struct TunnelCard: View {
 
     private var statusText: String {
         if model.deviceConnected {
-            return "Connected to the phone. You can turn Mobile Data ON now."
+            return "Connected to the phone. You can turn Mobile Data ON now — the link stays up, then Refresh or Sign as usual."
         }
         if wg.portHeldByOtherApp {
             return "Another app is holding the tunnel port, so NovaForge cannot listen for the WireGuard handshake. Close that app, then turn the tunnel on again."
@@ -43,7 +43,32 @@ struct TunnelCard: View {
         if model.tunnelConnected {
             return "Tunnel is on. NovaForge will link by itself, or tap Connect to phone."
         }
-        return "Turn Mobile Data OFF, keep Wi-Fi on, and turn the tunnel on in the WireGuard app. NovaForge stays awake for the handshake and links by itself when you come back."
+        return "Not linked yet. Follow the mobile-data steps below — the same flow as the Python app."
+    }
+
+    /// The proven mobile-data flow (Python): link first with
+    /// Mobile Data off, then turn it back on for the internet
+    /// side of Refresh/Sign. First-time pairing is step 1
+    /// and needs Wi-Fi; this link flow is for after pairing.
+    private var mobileDataSteps: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Refresh on mobile data:")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.primary)
+            Text("1. Turn the tunnel on in the WireGuard app.\n"
+                + "2. Turn Mobile Data OFF in Control Center, "
+                + "keep Wi-Fi on.\n"
+                + "3. Open NovaForge and wait for Linked above.\n"
+                + "4. Turn Mobile Data back ON — the link stays up.\n"
+                + "5. Now Refresh or Sign.")
+                .font(.footnote)
+                .foregroundStyle(Color.primary.opacity(0.75))
+            Text("First-time pairing (step 1) needs Wi-Fi. "
+                + "After pairing, this flow works without "
+                + "Wi-Fi internet.")
+                .font(.caption)
+                .foregroundStyle(Color.primary.opacity(0.65))
+        }
     }
 
     var body: some View {
@@ -54,6 +79,9 @@ struct TunnelCard: View {
                            done: model.deviceConnected)
                 Text(statusText)
                     .font(.footnote).foregroundStyle(Color.primary.opacity(0.75))
+                if !model.deviceConnected {
+                    mobileDataSteps
+                }
                 if let error = wg.lastError {
                     Text(error).font(.footnote).foregroundStyle(.red)
                 }

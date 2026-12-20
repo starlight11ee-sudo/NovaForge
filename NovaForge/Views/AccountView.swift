@@ -539,9 +539,9 @@ struct AppIconCard: View {
     }
 
     private let choices: [Choice] = [
-        Choice(name: "Glacier", alternate: "AppIcon-Glacier"),
+        Choice(name: "Glacier", alternate: "AppIcon-Snowflake"),
         Choice(name: "Nova", alternate: nil),
-        Choice(name: "Portal", alternate: "AppIcon-Portal"),
+        Choice(name: "Portal", alternate: "AppIcon-Wormhole"),
         Choice(name: "Phoenix", alternate: "AppIcon-Phoenix"),
         Choice(name: "Emerald", alternate: "AppIcon-Emerald"),
         Choice(name: "Crimson", alternate: "AppIcon-Crimson"),
@@ -549,13 +549,23 @@ struct AppIconCard: View {
         Choice(name: "Orbit", alternate: "AppIcon-Orbit"),
     ]
 
-    /// Alternate names from older builds that no longer
-    /// exist map back to the primary Nova icon, so the
-    /// grid never shows a blank or unselected state.
+    /// Alternate names from older builds: Portal/Glacier
+    /// were renamed (Wormhole/Snowflake) in v0.10.10 because
+    /// iOS kept serving a cached blank icon for the old
+    /// names after the artwork changed under them. An old
+    /// selection maps to the same design's new name, so the
+    /// grid shows it selected and tapping it re-applies the
+    /// icon under the new name. Any other unknown name maps
+    /// back to the primary Nova icon.
     private func normalized(_ name: String?) -> String? {
         guard let name else { return nil }
-        return choices.contains { $0.alternate == name }
-            ? name : nil
+        switch name {
+        case "AppIcon-Portal": return "AppIcon-Wormhole"
+        case "AppIcon-Glacier": return "AppIcon-Snowflake"
+        default:
+            return choices.contains { $0.alternate == name }
+                ? name : nil
+        }
     }
 
     var body: some View {

@@ -59,7 +59,7 @@ struct PairingCard: View {
         case .idle:
             Text("Developer Mode › Pair with NovaForge")
                 .font(.footnote).foregroundStyle(Color.primary.opacity(0.75))
-            Text("Needs Wi-Fi and Developer Mode on. After you tap Start, a small floating window (Picture in Picture) shows the steps and the code over Settings.")
+            Text("First-time pairing needs Wi-Fi and Developer Mode on. After pairing, Refresh can work on mobile data with the Phone link steps below. After you tap Start, a small floating window (Picture in Picture) shows the steps and the code over Settings.")
                 .font(.footnote).foregroundStyle(Color.primary.opacity(0.65))
             Button("Start (PiP)") { pairing.start() }
                 .buttonStyle(PrimaryButtonStyle())

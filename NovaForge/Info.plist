@@ -72,11 +72,11 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIcon-Portal</key>
+			<key>AppIcon-Wormhole</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIcon-Portal</string>
+					<string>AppIcon-Wormhole</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
@@ -117,11 +117,11 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIcon-Glacier</key>
+			<key>AppIcon-Snowflake</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIcon-Glacier</string>
+					<string>AppIcon-Snowflake</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
@@ -150,11 +150,11 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIcon-Portal</key>
+			<key>AppIcon-Wormhole</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIcon-Portal</string>
+					<string>AppIcon-Wormhole</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>
@@ -195,11 +195,11 @@
 				<key>UIPrerenderedIcon</key>
 				<false/>
 			</dict>
-			<key>AppIcon-Glacier</key>
+			<key>AppIcon-Snowflake</key>
 			<dict>
 				<key>CFBundleIconFiles</key>
 				<array>
-					<string>AppIcon-Glacier</string>
+					<string>AppIcon-Snowflake</string>
 				</array>
 				<key>UIPrerenderedIcon</key>
 				<false/>

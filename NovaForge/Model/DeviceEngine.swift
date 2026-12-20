@@ -482,6 +482,44 @@ final class DeviceEngine {
     /// keeps its data; each App ID is renewed, a fresh profile is
     /// downloaded and installed on the phone via misagent, and
     /// the phone's profile list is checked afterwards.
+    /// Internet-side retry for the mobile-data flow: the phone
+    /// link is made with Mobile Data OFF, then the user turns
+    /// it back ON for Apple's servers. If Refresh is tapped
+    /// before the internet is back, wait and retry instead of
+    /// failing at once (the Python app prompts for exactly
+    /// this order). Only network-looking errors retry; Apple
+    /// refusals (e.g. 7460) throw straight away.
+    private func internetRetry<T>(
+        _ label: String,
+        log: @escaping LogSink,
+        _ work: () async throws -> T) async throws -> T {
+        var attempt = 0
+        while true {
+            do {
+                return try await work()
+            } catch {
+                attempt += 1
+                let text = errorText(error).lowercased()
+                let network = [
+                    "offline", "not connected", "timed out",
+                    "timeout", "network", "internet",
+                    "cannot find host", "could not connect",
+                    "connection was lost", "dns",
+                    "developer services:",
+                ].contains { text.contains($0) }
+                guard network, attempt <= 12 else { throw error }
+                log(.warn, "Waiting for internet — turn Mobile "
+                    + "Data ON now; \(label) continues by itself "
+                    + "(\(attempt)/12)")
+                Diagnostics.logDevice(
+                    "refresh: waiting for internet, attempt "
+                    + "\(attempt): \(errorText(error))")
+                try await Task.sleep(
+                    nanoseconds: 5_000_000_000)
+            }
+        }
+    }
+
     private func refreshFlow(only: String?,
                              apple: AppleLoginService,
                              record: PairingRecord?,
@@ -501,22 +539,30 @@ final class DeviceEngine {
         stage(0.05, "Connecting to the phone")
         var session = try await connect(record: record)
         stage(0.10, "Checking Apple ID and team")
-        let portal = try await apple.portal()
-        let team = try await apple.team(portal)
+        let (portal, team) = try await internetRetry(
+            "Refresh", log: log) {
+            let portal = try await apple.portal()
+            let team = try await apple.team(portal)
+            return (portal, team)
+        }
         let udid = session.udid.isEmpty ? (record?.peer.udid ?? "")
                                         : session.udid
         if !udid.isEmpty {
-            try await portal.ensureDevice(
-                team: team.id, udid: udid,
-                name: session.deviceName.isEmpty ? "iPhone"
-                                                 : session.deviceName)
+            try await internetRetry("Refresh", log: log) {
+                try await portal.ensureDevice(
+                    team: team.id, udid: udid,
+                    name: session.deviceName.isEmpty ? "iPhone"
+                                                     : session.deviceName)
+            }
         } else {
             log(.warn, "No device UDID known; skipping device "
                 + "registration")
         }
         stage(0.15, "Checking the signing certificate")
         do {
-            _ = try await portal.certificate(team: team.id)
+            _ = try await internetRetry("Refresh", log: log) {
+                try await portal.certificate(team: team.id)
+            }
         } catch let e as PortalError where e.code == Portal.certsFull {
             // Keep the 7460 in the message so the automatic
             // revoke prompt appears, like in the sign flow.
@@ -527,11 +573,25 @@ final class DeviceEngine {
         stage(0.20, "Loading App IDs")
 
         var ids: [String: AppId] = [:]
-        for app in try await portal.appIds(team: team.id) {
+        let listedIDs = try await internetRetry(
+            "Refresh", log: log) {
+            try await portal.appIds(team: team.id)
+        }
+        for app in listedIDs {
             ids[app.identifier] = app
         }
         let known = registry()
-        let installed = try await session.installedApps()
+        let installed: [InstalledAppInfo]
+        do {
+            installed = try await session.installedApps()
+        } catch {
+            // The session can drop when Mobile Data toggles;
+            // reconnect once instead of failing the refresh.
+            log(.warn, "Phone link dropped; reconnecting…")
+            disconnect()
+            session = try await connect(record: record)
+            installed = try await session.installedApps()
+        }
         var mine = installed.filter { app in
             ids[app.bundleID] != nil
                 || app.bundleID.hasSuffix("." + team.id)
@@ -591,9 +651,21 @@ final class DeviceEngine {
                         ids[identifier] = appID
                     }
                     guard let finalID = appID else { continue }
-                    let profile = try await portal.profile(
-                        team: team.id, app: finalID)
-                    try await session.installProfile(profile)
+                    let profile = try await internetRetry(
+                        "Refresh", log: log) {
+                        try await portal.profile(
+                            team: team.id, app: finalID)
+                    }
+                    do {
+                        try await session.installProfile(profile)
+                    } catch {
+                        log(.warn, "Phone link dropped; "
+                            + "reconnecting…")
+                        disconnect()
+                        session = try await connect(
+                            record: record)
+                        try await session.installProfile(profile)
+                    }
                     done += 1
                     progress(0.1 + 0.85 * Double(index + 1)
                              / Double(total),

@@ -194,9 +194,20 @@ final class ThemeManager: ObservableObject {
     /// alternate name from an older build that no longer
     /// exists falls back to the primary Nova icon.
     var appIconImage: UIImage? {
-        if let alternateIconName,
-           let image = UIImage(named: alternateIconName) {
-            return image
+        if let alternateIconName {
+            // Portal/Glacier alternate names from before
+            // v0.10.10 map to the renamed Wormhole/Snowflake
+            // files, so the header never goes blank while iOS
+            // still holds the old selection.
+            let fileName: String
+            switch alternateIconName {
+            case "AppIcon-Portal": fileName = "AppIcon-Wormhole"
+            case "AppIcon-Glacier": fileName = "AppIcon-Snowflake"
+            default: fileName = alternateIconName
+            }
+            if let image = UIImage(named: fileName) {
+                return image
+            }
         }
         return UIImage(named: "AppIcon")
     }
