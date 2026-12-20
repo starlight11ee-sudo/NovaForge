@@ -189,12 +189,22 @@ public enum IPASigner {
         return nil
     }
 
-    /// A child bundle's new id under the main app's new id: the part
-    /// after the main app's old id is kept, anything else keeps only
-    /// its last component.
+    /// A child bundle's new id. With the default main id
+    /// (original + team id) the team id goes at the very end of the
+    /// child's own original id: com.app.ext.TEAMID, never in the
+    /// middle (com.app.TEAMID.ext). With a reused main App ID the
+    /// child stays under that id, keeping the part after the main
+    /// app's old id, or only its last component.
     public static func childBundleID(mainOld: String, mainNew: String,
-                                     bundleID: String) -> String {
+                                     bundleID: String,
+                                     teamID: String = "") -> String {
+        let isDefaultMain = !teamID.isEmpty
+            && mainNew == mainOld + "." + teamID
         if bundleID.hasPrefix(mainOld + ".") {
+            if isDefaultMain {
+                return bundleID.hasSuffix("." + teamID)
+                    ? bundleID : bundleID + "." + teamID
+            }
             return mainNew + "." + String(
                 bundleID.dropFirst(mainOld.count + 1))
         }
@@ -204,6 +214,9 @@ public enum IPASigner {
             if !tail.isEmpty { last = tail }
         } else if !bundleID.isEmpty {
             last = bundleID
+        }
+        if isDefaultMain {
+            return mainOld + "." + last + "." + teamID
         }
         return mainNew + "." + last
     }

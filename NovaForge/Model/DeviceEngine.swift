@@ -281,12 +281,25 @@ final class DeviceEngine {
         log(.info, "App ID for \(main.name): \(mainNew)")
 
         var assigned: [String: AppId] = [main.bundleID: mainApp]
+        var seenChildIDs: Set<String> = []
         for bundle in bundles.dropFirst() {
             if bundle.kind == .framework { continue }
             if options.removeExtensions && bundle.isExtension { continue }
+            // One App ID per original bundle id: a duplicate bundle
+            // (nested copy) shares the first one's assignment instead
+            // of registering again.
+            if assigned[bundle.bundleID] != nil { continue }
             let childID = IPASigner.childBundleID(
                 mainOld: main.bundleID, mainNew: mainNew,
-                bundleID: bundle.bundleID)
+                bundleID: bundle.bundleID, teamID: team.id)
+            if seenChildIDs.contains(childID) {
+                if let shared = assigned.values.first(
+                    where: { $0.identifier == childID }) {
+                    assigned[bundle.bundleID] = shared
+                    continue
+                }
+            }
+            seenChildIDs.insert(childID)
             do {
                 assigned[bundle.bundleID] =
                     try await getOrCreate(childID, bundle.name)
