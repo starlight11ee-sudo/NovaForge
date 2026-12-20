@@ -193,7 +193,8 @@ struct LiquidGlassTabBar: View {
 
     private var pill: some View {
         Capsule()
-            .fill(theme.accentColor(for: scheme).opacity(0.20))
+            .fill(theme.accentColor(for: scheme)
+                .opacity(scheme == .dark ? 0.20 : 0.30))
             .overlay(Capsule().fill(LinearGradient(
                 stops: [
                     .init(color: Color.white.opacity(0.13),
@@ -202,7 +203,9 @@ struct LiquidGlassTabBar: View {
                           location: 0.44)],
                 startPoint: .topLeading, endPoint: .bottom)))
             .overlay(Capsule().strokeBorder(
-                Color.white.opacity(scheme == .dark ? 0.35 : 0.65),
+                scheme == .dark
+                    ? Color.white.opacity(0.35)
+                    : theme.accent(for: scheme).opacity(0.55),
                 lineWidth: 1))
             .shadow(color: theme.accentColor(for: scheme)
                         .opacity(0.28),
@@ -228,8 +231,8 @@ struct ProgressDock: View {
         switch model.status {
         case .idle: return .secondary
         case .running: return theme.buttonFill(for: scheme)
-        case .done: return ThemeManager.mint
-        case .failed: return .red
+        case .done: return ThemeManager.ok(for: scheme)
+        case .failed: return ThemeManager.bad(for: scheme)
         }
     }
 
@@ -237,12 +240,15 @@ struct ProgressDock: View {
         switch model.status {
         case .failed:
             return LinearGradient(
-                colors: [Color.red, Color.red.opacity(0.7)],
+                colors: [ThemeManager.bad(for: scheme),
+                         ThemeManager.bad(for: scheme)
+                             .opacity(0.7)],
                 startPoint: .leading, endPoint: .trailing)
         case .done:
             return LinearGradient(
-                colors: [ThemeManager.mint,
-                         ThemeManager.mint.opacity(0.7)],
+                colors: [ThemeManager.ok(for: scheme),
+                         ThemeManager.ok(for: scheme)
+                             .opacity(0.7)],
                 startPoint: .leading, endPoint: .trailing)
         case .idle, .running:
             return LinearGradient(
@@ -304,17 +310,23 @@ struct Page<Content: View>: View {
                 content()
             }
             .padding(.horizontal, 16).padding(.top, 8)
-            .padding(.bottom, model.status == .idle ? 110 : 190)
+            .padding(.bottom, model.status == .idle ? 120 : 210)
         }
         .scrollContentBackground(.hidden)
     }
 }
 
 struct DaysLeftBadge: View {
+    @Environment(\.colorScheme) private var scheme
     let days: Int?
     var body: some View {
         let d = days ?? -1
-        let c: Color = d < 0 ? .gray : d <= 1 ? .red : d <= 3 ? .orange : .green
+        let c: Color = d < 0 ? .gray
+            : d <= 1 ? ThemeManager.bad(for: scheme)
+            : d <= 3 ? (scheme == .dark ? .orange
+                        : Color(red: 0.85, green: 0.45,
+                                blue: 0.0))
+            : ThemeManager.ok(for: scheme)
         Text(d < 0 ? "–" : d == 0 ? "Expired" : "\(d)d left")
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 9).padding(.vertical, 4)

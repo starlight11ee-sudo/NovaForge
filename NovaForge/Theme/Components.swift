@@ -131,7 +131,7 @@ struct GlassSurface<S: InsettableShape>: View {
             shape.fill(LinearGradient(
                 stops: [
                     .init(color: Color.white.opacity(
-                        scheme == .dark ? 0.13 : 0.35),
+                        scheme == .dark ? 0.13 : 0.22),
                           location: 0),
                     .init(color: Color.white.opacity(0),
                           location: 0.44)],
@@ -198,18 +198,20 @@ struct StatusPill: View {
     var done: Bool = false
 
     private var color: Color {
-        done ? ThemeManager.mint : ThemeManager.bad
+        done ? ThemeManager.ok(for: scheme)
+             : ThemeManager.bad(for: scheme)
     }
 
     var body: some View {
         Text(text)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(scheme == .dark ? color
-                             : color.opacity(0.95))
+            .font(.caption.weight(.bold))
+            .foregroundStyle(color)
             .padding(.horizontal, 12).padding(.vertical, 5)
-            .background(color.opacity(0.16), in: Capsule())
+            .background(color.opacity(
+                scheme == .dark ? 0.16 : 0.14), in: Capsule())
             .overlay(Capsule().strokeBorder(
-                color.opacity(0.45), lineWidth: 1))
+                color.opacity(scheme == .dark ? 0.45 : 0.65),
+                lineWidth: 1))
     }
 }
 
@@ -291,8 +293,13 @@ struct HeaderDotPill: View {
     var body: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(ok ? ThemeManager.mint : ThemeManager.bad)
-                .frame(width: 8, height: 8)
+                .fill(ok ? ThemeManager.ok(for: scheme)
+                         : ThemeManager.bad(for: scheme))
+                .frame(width: 9, height: 9)
+                .overlay(Circle().strokeBorder(
+                    Color.white.opacity(
+                        scheme == .dark ? 0.25 : 0.7),
+                    lineWidth: 1))
             Text(label)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color.primary.opacity(0.85))
@@ -461,5 +468,85 @@ struct AppIconView: View {
             RoundedRectangle(cornerRadius: size * 0.24,
                              style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+    }
+}
+
+/// Glass segmented control matching the appearance
+/// selector: frosted glass track, sliding lens pill with
+/// accent tint and rim, full-size tap targets. Replaces
+/// the system segmented picker, whose flat white segments
+/// clashed with the theme glass in light mode.
+struct GlassSegmented<Option: Hashable>: View {
+    @EnvironmentObject var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
+    let options: [(label: String, value: Option)]
+    @Binding var selection: Option
+
+    private var selectedIndex: Int {
+        options.firstIndex { $0.value == selection } ?? 0
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let segment = geo.size.width
+                / CGFloat(max(options.count, 1))
+            ZStack(alignment: .topLeading) {
+                GlassSurface(shape: Capsule())
+                    .frame(height: 44)
+                    .allowsHitTesting(false)
+                lens
+                    .frame(width: segment - 8, height: 36)
+                    .offset(x: segment
+                                * CGFloat(selectedIndex) + 4,
+                            y: 4)
+                    .allowsHitTesting(false)
+                HStack(spacing: 0) {
+                    ForEach(Array(options.enumerated()),
+                            id: \.offset) { _, option in
+                        Button {
+                            withAnimation(.spring(
+                                response: 0.42,
+                                dampingFraction: 0.80)) {
+                                selection = option.value
+                            }
+                        } label: {
+                            Text(option.label)
+                                .font(.subheadline.weight(
+                                    selection == option.value
+                                    ? .bold : .semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .foregroundStyle(
+                                    selection == option.value
+                                    ? theme.accent(for: scheme)
+                                    : Color.primary.opacity(0.55))
+                                .frame(width: segment, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .frame(height: 44)
+    }
+
+    private var lens: some View {
+        Capsule()
+            .fill(scheme == .dark
+                  ? Color.white.opacity(0.09)
+                  : Color.white.opacity(0.65))
+            .overlay(Capsule().fill(
+                theme.accentColor(for: scheme).opacity(0.14)))
+            .overlay(Capsule().strokeBorder(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(
+                            scheme == .dark ? 0.60 : 0.95),
+                        theme.accentColor(for: scheme)
+                            .opacity(0.45),
+                        Color.white.opacity(0.25)],
+                    startPoint: .top, endPoint: .bottom),
+                lineWidth: 1.2))
     }
 }

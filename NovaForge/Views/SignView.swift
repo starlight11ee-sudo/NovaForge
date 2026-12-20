@@ -93,27 +93,30 @@ struct SignView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("More RAM").font(.subheadline.weight(.semibold))
-                        Picker("More RAM", selection: $opts.ramMode) {
-                            ForEach(RamMode.allCases) { Text($0.label).tag($0) }
-                        }.pickerStyle(.segmented)
+                        GlassSegmented(
+                            options: RamMode.allCases.map {
+                                (label: $0.label, value: $0)
+                            },
+                            selection: $opts.ramMode)
                         Text("Auto turns it on only when the app asks for it.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Extensions").font(.subheadline.weight(.semibold))
-                        Picker("Extensions", selection: $opts.removeExtensions) {
-                            Text("Remove").tag(true)
-                            Text("Keep and register").tag(false)
-                        }.pickerStyle(.segmented)
+                        GlassSegmented(
+                            options: [(label: "Remove", value: true),
+                                      (label: "Keep and register",
+                                       value: false)],
+                            selection: $opts.removeExtensions)
                         Text("Keep and register makes an App ID for each extension.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Reuse an App ID").font(.subheadline.weight(.semibold))
-                        Picker("Reuse an App ID", selection: $reuseOn) {
-                            Text("Off").tag(false)
-                            Text("On").tag(true)
-                        }.pickerStyle(.segmented)
+                        GlassSegmented(
+                            options: [(label: "Off", value: false),
+                                      (label: "On", value: true)],
+                            selection: $reuseOn)
                         if reuseOn {
                             Button(opts.reuseAppID ?? "Choose App ID…") {
                                 if model.appIDs.isEmpty { model.loadAppIDs() }

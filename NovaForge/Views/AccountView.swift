@@ -308,14 +308,17 @@ struct StepRow<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     private var circleColor: Color {
-        done ? ThemeManager.mint : ThemeManager.bad
+        done ? ThemeManager.ok(for: scheme)
+             : ThemeManager.bad(for: scheme)
     }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.headline.weight(.bold))
-                .foregroundStyle(done
+                .foregroundStyle(scheme == .light
+                                 ? Color.white
+                                 : done
                                  ? Color(red: 0.02, green: 0.16,
                                          blue: 0.11)
                                  : Color.white)

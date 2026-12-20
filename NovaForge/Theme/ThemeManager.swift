@@ -312,6 +312,18 @@ final class ThemeManager: ObservableObject {
     /// Python UI --bd for not-done / failed.
     static let bad = Color(red: 1.0, green: 0.48, blue: 0.53)
 
+    /// Scheme-aware status colours: the pale Python mint /
+    /// pink read well on dark glass but wash out on light
+    /// glass, so light mode uses deep saturated green/red.
+    static func ok(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? mint
+            : Color(red: 0.02, green: 0.46, blue: 0.25)
+    }
+    static func bad(for scheme: ColorScheme) -> Color {
+        scheme == .dark ? bad
+            : Color(red: 0.82, green: 0.10, blue: 0.20)
+    }
+
     /// Accent for small text/icons. In light mode a pale
     /// theme accent (peach, ice blue) is pulled darker so it
     /// stays readable on the light background. Fills keep
@@ -359,7 +371,7 @@ final class ThemeManager: ObservableObject {
                          blue: 20 / 255)
                 .opacity(transparent ? 0.34 : 0.52)
         }
-        return Color.white.opacity(transparent ? 0.44 : 0.62)
+        return Color.white.opacity(transparent ? 0.58 : 0.78)
     }
 
     /// Ghost-button fill: Python --g2 white 9% over the
@@ -367,7 +379,7 @@ final class ThemeManager: ObservableObject {
     func ghostFill(for scheme: ColorScheme) -> Color {
         scheme == .dark
             ? Color.white.opacity(transparent ? 0.05 : 0.09)
-            : Color.white.opacity(transparent ? 0.30 : 0.45)
+            : Color.white.opacity(transparent ? 0.42 : 0.58)
     }
 
     /// Faint theme tint in the glass; kept very low so it
@@ -381,7 +393,7 @@ final class ThemeManager: ObservableObject {
         if scheme == .dark {
             return Color.white.opacity(transparent ? 0.06 : 0.08)
         }
-        return Color.white.opacity(transparent ? 0.45 : 0.60)
+        return Color.white.opacity(transparent ? 0.55 : 0.72)
     }
 
     /// Rim: Python --gb white 15% (20% in clear mode).
@@ -391,6 +403,6 @@ final class ThemeManager: ObservableObject {
         }
         return transparent
             ? accentColor(for: scheme).opacity(0.30)
-            : Color.black.opacity(0.08)
+            : Color.black.opacity(0.14)
     }
 }
