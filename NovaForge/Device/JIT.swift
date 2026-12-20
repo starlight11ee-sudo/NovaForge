@@ -34,9 +34,9 @@ enum JITScript {
     case detach, universal, legacy
     var label: String {
         switch self {
-        case .detach: return "attach + detach"
-        case .universal: return "universal"
-        case .legacy: return "legacy"
+        case .detach: return "Detach"
+        case .universal: return "Universal"
+        case .legacy: return "Legacy"
         }
     }
 }
@@ -75,6 +75,54 @@ enum JIT {
         name.folding(options: [.diacriticInsensitive, .caseInsensitive],
                      locale: nil)
             .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Other known emulator / JIT apps StikDebug-style lists
+    /// serve by attach + detach (PojavLauncher confirmed on
+    /// device). Normal apps are not JIT apps and stay hidden.
+    private static let detachApps = [
+        "PojavLauncher", "PPSSPP", "RetroArch", "Delta",
+        "Provenance", "Folium", "Ignited", "Citra", "Lime3DS",
+        "ScummVM", "iDOS", "Play!", "UTM SE", "Dolphin",
+        "LiveContainer", "Amethyst-iOS", "AngelAuraMC",
+    ]
+    /// Known JIT/emulator bundle IDs (team suffix stripped
+    /// before matching, so a re-signed copy still matches).
+    private static let knownBundleIDs = [
+        "net.kdt.pojavlauncher", "com.kdt.livecontainer",
+        "org.ppsspp.ppsspp", "com.libretro.retroarch",
+        "com.rileytestut.delta", "org.provenance-emu.provenance",
+        "com.utmdapp.utm", "org.dolphin-emu.dolphin",
+        "com.citra-emu.citra", "io.github.lime3ds",
+        "org.scummvm.scummvm", "com.flycast.flycast",
+    ]
+
+    /// Bundle ID without the team suffix NovaForge appends
+    /// when signing (a 10-character team ID component).
+    static func baseBundleID(_ bundleID: String) -> String {
+        let parts = bundleID.split(separator: ".").map(String.init)
+        guard parts.count > 2, let last = parts.last,
+              last.count == 10,
+              last.allSatisfy({ $0.isLetter || $0.isNumber }),
+              last.contains(where: { $0.isNumber })
+        else { return bundleID }
+        return parts.dropLast().joined(separator: ".")
+    }
+
+    /// True for known emulator / JIT apps only: the universal
+    /// and legacy lists, the detach emulators, the served
+    /// host, or a known bundle ID. Normal apps return false.
+    static func isKnownJITApp(name: String,
+                              bundleID: String = "") -> Bool {
+        let base = baseBundleID(bundleID).lowercased()
+        if knownBundleIDs.contains(where: {
+            base == $0 || base.hasPrefix($0 + ".")
+        }) { return true }
+        if servedHosts.contains(where: { base.hasPrefix($0) }) {
+            return true
+        }
+        let all = universalApps + legacyApps + detachApps
+        return all.contains(where: { plain($0) == plain(name) })
     }
 
     static func scriptFor(name: String, bundleID: String = "") -> JITScript {

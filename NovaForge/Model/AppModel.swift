@@ -372,9 +372,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func jit(_ a: InstalledApp) {
+    func jit(_ a: InstalledApp, script: JITScript? = nil) {
         run("Enabling JIT for \(a.name)") { [self] in
-            try await engine.enableJIT(app: a, record: pairing.record,
+            try await engine.enableJIT(app: a, script: script,
+                                        record: pairing.record,
                                         log: sink, progress: prog)
         }
     }
