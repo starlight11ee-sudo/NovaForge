@@ -46,9 +46,5 @@ struct AppIDsView: View {
                 }
             }
         }
-        .onAppear { model.loadAppIDsIfNeeded() }
-        .onChange(of: model.apple.phase) { _, _ in
-            model.loadAppIDsIfNeeded()
-        }
     }
 }

@@ -1,12 +1,29 @@
 import Foundation
 
-/// Sign-tab options. Boost RAM (Increased Memory Limit) is always
-/// on and the signed IPA is always deleted after installing, so
-/// neither is a user toggle; only `removeExtensions` (sign without
-/// app extensions, saves App ID slots) is shown, default on.
+/// More RAM (Increased Memory Limit): Auto turns it on only when
+/// the app itself asks for it, On always, Off never.
+enum RamMode: String, CaseIterable, Identifiable {
+    case auto, on, off
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .auto: return "Auto"
+        case .on: return "On"
+        case .off: return "Off"
+        }
+    }
+}
+
+/// Sign-tab options, same as the Python UI: More RAM
+/// (Auto/On/Off), Extensions (Remove, or Keep and register their
+/// App IDs) and Reuse an App ID. The signed IPA is always deleted
+/// after installing.
 struct SignOptions {
-    var ram = true
+    var ramMode: RamMode = .auto
     var removeExtensions = true
+    /// Bundle ID of an existing App ID the main app takes over.
+    /// nil = normal behaviour (use or create the app's own App ID).
+    var reuseAppID: String? = nil
     var keep = false
 }
 

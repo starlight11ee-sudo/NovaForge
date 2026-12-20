@@ -9,6 +9,8 @@ struct SignView: View {
     @State private var picking = false
     @State private var selected: SavedIPA?
     @State private var opts = SignOptions()
+    @State private var reuseOn = false
+    @State private var choosingID = false
 
     private var ipaType: [UTType] { [UTType(filenameExtension: "ipa") ?? .data, .zip] }
 
@@ -88,20 +90,96 @@ struct SignView: View {
             }
 
             Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    Toggle("Remove app extensions",
-                           isOn: $opts.removeExtensions)
-                    Text("Boost RAM (extended entitlements) is always on. The signed IPA is deleted after installing; the saved IPA stays in the library.")
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("More RAM").font(.subheadline.weight(.semibold))
+                        Picker("More RAM", selection: $opts.ramMode) {
+                            ForEach(RamMode.allCases) { Text($0.label).tag($0) }
+                        }.pickerStyle(.segmented)
+                        Text("Auto turns it on only when the app asks for it.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Extensions").font(.subheadline.weight(.semibold))
+                        Picker("Extensions", selection: $opts.removeExtensions) {
+                            Text("Remove").tag(true)
+                            Text("Keep and register").tag(false)
+                        }.pickerStyle(.segmented)
+                        Text("Keep and register makes an App ID for each extension.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Reuse an App ID").font(.subheadline.weight(.semibold))
+                        Picker("Reuse an App ID", selection: $reuseOn) {
+                            Text("Off").tag(false)
+                            Text("On").tag(true)
+                        }.pickerStyle(.segmented)
+                        if reuseOn {
+                            Button(opts.reuseAppID ?? "Choose App ID…") {
+                                if model.appIDs.isEmpty { model.loadAppIDs() }
+                                choosingID = true
+                            }
+                            .buttonStyle(GhostButtonStyle())
+                        }
+                        Text("Use this when the App ID limit is full: the app takes over an existing App ID. App IDs load only when you tap Choose.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text("The signed IPA is deleted after installing; the saved IPA stays in the library.")
                         .font(.caption).foregroundStyle(.secondary)
                 }.font(.subheadline)
             }
             Button("Sign & Install") {
                 if let selected {
-                    model.sign(library.url(for: selected), opts)
+                    var o = opts
+                    if !reuseOn { o.reuseAppID = nil }
+                    model.sign(library.url(for: selected), o)
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(selected == nil || model.busy)
+            .disabled(selected == nil || model.busy
+                      || (reuseOn && opts.reuseAppID == nil))
+        }
+        .sheet(isPresented: $choosingID) {
+            NavigationStack {
+                List {
+                    if model.busy && model.appIDs.isEmpty {
+                        Text("Loading App IDs…")
+                    } else if model.appIDs.isEmpty {
+                        Text(model.signedIn
+                             ? "No App IDs on this team yet."
+                             : "Sign in first (Account tab).")
+                    }
+                    ForEach(model.appIDs) { id in
+                        Button {
+                            opts.reuseAppID = id.bundleID
+                            choosingID = false
+                        } label: {
+                            HStack(spacing: 12) {
+                                AppIconView(name: id.name,
+                                            iconData: id.iconData, size: 36)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(id.name).font(.body.weight(.semibold))
+                                    Text(id.bundleID).font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                DaysLeftBadge(days: id.daysLeft)
+                                if opts.reuseAppID == id.bundleID {
+                                    Image(systemName: "checkmark.circle.fill")
+                                }
+                            }
+                        }
+                    }
+                }
+                .navigationTitle("Reuse an App ID")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { choosingID = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: ipaType) { result in
             guard case .success(let url) = result else { return }

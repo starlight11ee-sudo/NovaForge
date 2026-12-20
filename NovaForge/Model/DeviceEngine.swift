@@ -225,8 +225,8 @@ final class DeviceEngine {
             throw EngineError.message("No app found in this IPA.")
         }
 
-        var wantRAM = options.ram
-        if !wantRAM {
+        var wantRAM = options.ramMode == .on
+        if options.ramMode == .auto {
             let original = (try? IPASigner.originalEntitlements(
                 inIPAAt: url)) ?? [:]
             let ramKeys = [
@@ -234,9 +234,9 @@ final class DeviceEngine {
                 "com.apple.developer.kernel.extended-virtual-addressing",
             ]
             wantRAM = ramKeys.contains { (original[$0] as? Bool) == true }
-            if wantRAM {
-                log(.info, "The app asks for more memory; enabling it")
-            }
+            log(.info, "More RAM: " + (wantRAM
+                ? "the app asks for it, enabled"
+                : "the app does not ask for it"))
         }
 
         stage(0.30, "Assigning App IDs")
@@ -256,14 +256,26 @@ final class DeviceEngine {
         let wanted = IPASigner.defaultBundleID(original: main.bundleID,
                                                teamID: team.id)
         let mainApp: AppId
-        do {
-            mainApp = try await getOrCreate(wanted, main.name)
-        } catch {
-            throw EngineError.message(
-                "Could not create App ID \(wanted): "
-                + "\(errorText(error))\n"
-                + "Free teams hold \(Portal.freeAppIDs) App IDs. "
-                + "Delete an old App ID (App IDs tab) and try again.")
+        if let reuse = options.reuseAppID {
+            guard let found = existing.first(
+                where: { $0.identifier == reuse }) else {
+                throw EngineError.message(
+                    "The App ID \(reuse) is no longer on this team. "
+                    + "Choose another one to reuse.")
+            }
+            mainApp = found
+            log(.info, "Reusing the existing App ID \(reuse)")
+        } else {
+            do {
+                mainApp = try await getOrCreate(wanted, main.name)
+            } catch {
+                throw EngineError.message(
+                    "Could not create App ID \(wanted): "
+                    + "\(errorText(error))\n"
+                    + "Free teams hold \(Portal.freeAppIDs) App IDs. "
+                    + "Turn on \"Reuse an App ID\" in the Sign tab "
+                    + "and pick an existing one.")
+            }
         }
         let mainNew = mainApp.identifier
         log(.info, "App ID for \(main.name): \(mainNew)")
@@ -284,7 +296,7 @@ final class DeviceEngine {
                         "Could not create App ID \(childID) for the "
                         + "extension \(bundle.name): "
                         + "\(errorText(error))\n"
-                        + "Turn on \"Remove app extensions\" to sign "
+                        + "Set Extensions to Remove to sign "
                         + "without extensions, or free an App ID slot.")
                 }
                 throw error

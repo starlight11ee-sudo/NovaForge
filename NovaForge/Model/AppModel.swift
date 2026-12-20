@@ -13,10 +13,8 @@ final class AppModel: ObservableObject {
     @Published var log: [LogLine] = []
     @Published var apps: [InstalledApp] = []
     @Published var appIDs: [AppIDInfo] = []
-    /// True once App IDs have loaded at least once, so the tab
-    /// auto-loads them when signed in instead of showing a stale
-    /// "sign in first" text, without looping on a genuinely
-    /// empty list.
+    /// True once App IDs have been loaded by the user (Load App
+    /// IDs, or choosing one to reuse). Never loaded automatically.
     @Published var appIDsLoaded = false
     @Published var tunnelConnected = false
     @Published var deviceConnected = false
@@ -364,12 +362,6 @@ final class AppModel: ObservableObject {
             apps = withIcons(try await engine.scanApps(
                 record: pairing.record, log: sink))
         }
-    }
-
-    /// Auto-load App IDs when the tab is seen while signed in.
-    func loadAppIDsIfNeeded() {
-        guard signedIn, !appIDsLoaded, !busy else { return }
-        loadAppIDs()
     }
 
     func jit(_ a: InstalledApp) {

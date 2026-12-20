@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.10.7"
-    CURRENT_PROJECT_VERSION: "40"
+    MARKETING_VERSION: "0.10.8"
+    CURRENT_PROJECT_VERSION: "41"
 
 targets:
   NovaForge:
