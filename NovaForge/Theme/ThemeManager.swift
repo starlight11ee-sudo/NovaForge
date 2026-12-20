@@ -117,10 +117,10 @@ final class ThemeManager: ObservableObject {
 
     init() {
         let d = UserDefaults.standard
-        let savedTheme = d.string(forKey: "novaforge.theme") ?? "nebula"
+        let savedTheme = d.string(forKey: "novaforge.theme") ?? "glacier"
         themeID = (savedTheme == "none"
                    || Palette.all.contains { $0.id == savedTheme })
-            ? savedTheme : "nebula"
+            ? savedTheme : "glacier"
         transparent = d.bool(forKey: "novaforge.transparent")
         effectsEnabled = d.object(forKey: "novaforge.effects") == nil
             ? true

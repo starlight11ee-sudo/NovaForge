@@ -77,9 +77,11 @@ enum JIT {
             .trimmingCharacters(in: .whitespaces)
     }
 
-    /// Other known emulator / JIT apps StikDebug-style lists
-    /// serve by attach + detach (PojavLauncher confirmed on
-    /// device). Normal apps are not JIT apps and stay hidden.
+    /// Other known emulator / JIT apps. In Auto they are
+    /// served with universal.js (it also answers the legacy
+    /// brk and the detach request), so an emulator never
+    /// shows Detach; Detach stays available as an override
+    /// and for normal apps.
     private static let detachApps = [
         "PojavLauncher", "PPSSPP", "RetroArch", "Delta",
         "Provenance", "Folium", "Ignited", "Citra", "Lime3DS",
@@ -126,7 +128,8 @@ enum JIT {
     }
 
     static func scriptFor(name: String, bundleID: String = "") -> JITScript {
-        if servedHosts.contains(where: { bundleID.hasPrefix($0) }) {
+        let base = baseBundleID(bundleID).lowercased()
+        if servedHosts.contains(where: { base.hasPrefix($0) }) {
             return .universal
         }
         if universalApps.contains(where: { plain($0) == plain(name) }) {
@@ -134,6 +137,14 @@ enum JIT {
         }
         if legacyApps.contains(where: { plain($0) == plain(name) }) {
             return .legacy
+        }
+        // Known emulators (PojavLauncher, PPSSPP, RetroArch…)
+        // are Universal in Auto, never Detach.
+        if detachApps.contains(where: { plain($0) == plain(name) })
+            || knownBundleIDs.contains(where: {
+                base == $0 || base.hasPrefix($0 + ".")
+            }) {
+            return .universal
         }
         return .detach
     }

@@ -310,7 +310,7 @@ struct Page<Content: View>: View {
                 content()
             }
             .padding(.horizontal, 16).padding(.top, 8)
-            .padding(.bottom, model.status == .idle ? 120 : 210)
+            .padding(.bottom, model.status == .idle ? 150 : 260)
         }
         .scrollContentBackground(.hidden)
     }
