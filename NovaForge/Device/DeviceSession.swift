@@ -680,25 +680,31 @@ fileprivate struct DeviceServiceSnapshot {
 private enum DeviceRoute {
     static let loopback = "10.7.0.1"
     static let pairingPort: UInt16 = 49152
-    static let noWiFi = "Not on Wi-Fi. Join Wi-Fi and try again."
     static let noVPN =
-        "No answer through the tunnel. Open NovaForge first, "
-        + "then turn the tunnel on in the WireGuard app "
-        + "(Mobile Data OFF, Wi-Fi ON), come back to NovaForge "
-        + "and wait a few seconds for the handshake."
+        "No answer through the tunnel yet. Keep NovaForge open, "
+        + "turn Mobile Data OFF and keep the Wi-Fi switch ON "
+        + "(after pairing you do not need to join a Wi-Fi "
+        + "network), turn the tunnel on in the WireGuard app, "
+        + "come back to NovaForge and wait a few seconds for "
+        + "the handshake. Once Linked, turn Mobile Data back ON."
     static let noRoute =
-        "No connection to the device. Join Wi-Fi and connect VPN."
+        "No connection to the device through the tunnel. "
+        + "Mobile Data OFF, Wi-Fi switch ON (no Wi-Fi network "
+        + "needed after pairing), tunnel on, then try again."
 
-    /// Throws noRoute saying which of Wi-Fi / VPN is missing. The UDP
-    /// echo comes back on mobile data too, so Wi-Fi is asked first
-    /// (en0 with a non-link-local IPv4 address, via getifaddrs — the
-    /// original read `ifconfig`, which an iOS app cannot run). When
-    /// the interface list cannot be read, Wi-Fi is unknown and the
-    /// echo decides.
+    /// The tunnel echo decides, not Wi-Fi. Python gated on en0
+    /// having an IPv4 address before even trying, which blocks
+    /// the mobile-data flow for a phone with no Wi-Fi network
+    /// to join: pairing is already done and the loopback tunnel
+    /// may answer with Mobile Data off and only the Wi-Fi
+    /// switch on. So Wi-Fi state is logged for Diagnostics and
+    /// the echo is always tried; only a silent tunnel throws,
+    /// with guidance for that flow.
     static func check() throws {
         if wifiJoined() == false {
-            NovaLog.log("device: not on Wi-Fi (no IPv4 address on en0)")
-            throw DeviceSessionError(noWiFi, kind: .noRoute)
+            NovaLog.log("device: no Wi-Fi network joined "
+                + "(no IPv4 address on en0); trying the tunnel "
+                + "anyway (mobile-data flow)")
         }
         // Two tries: back in the foreground, the first can go nowhere
         // while VPN comes back.

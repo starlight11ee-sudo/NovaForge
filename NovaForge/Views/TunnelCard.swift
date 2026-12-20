@@ -55,17 +55,20 @@ struct TunnelCard: View {
             Text("Refresh on mobile data:")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.primary)
-            Text("1. Turn the tunnel on in the WireGuard app.\n"
+            Text("1. Keep NovaForge open (its tunnel server "
+                + "must be listening).\n"
                 + "2. Turn Mobile Data OFF in Control Center, "
-                + "keep Wi-Fi on.\n"
-                + "3. Open NovaForge and wait for Linked above.\n"
-                + "4. Turn Mobile Data back ON — the link stays up.\n"
+                + "keep the Wi-Fi switch ON.\n"
+                + "3. Turn the tunnel on in the WireGuard app, "
+                + "then come back here.\n"
+                + "4. Wait for Linked above, then turn Mobile "
+                + "Data back ON — the link stays up.\n"
                 + "5. Now Refresh or Sign.")
                 .font(.footnote)
                 .foregroundStyle(Color.primary.opacity(0.75))
-            Text("First-time pairing (step 1) needs Wi-Fi. "
-                + "After pairing, this flow works without "
-                + "Wi-Fi internet.")
+            Text("First-time pairing (step 1) needs a Wi-Fi "
+                + "network. After pairing, you do not need to "
+                + "join one — only the Wi-Fi switch stays on.")
                 .font(.caption)
                 .foregroundStyle(Color.primary.opacity(0.65))
         }

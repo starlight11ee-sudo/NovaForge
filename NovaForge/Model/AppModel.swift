@@ -178,6 +178,14 @@ final class AppModel: ObservableObject {
                 }
                 if !self.linkPending { break }
                 self.refreshTunnelStatus()
+                // Tunnel interface up but no handshake yet can
+                // mean the receive loop died across a
+                // suspend/data toggle: re-ensure listening on
+                // every retry, not only at launch/foreground.
+                if self.tunnelConnected
+                    && self.engine.wg.handshakes == 0 {
+                    self.engine.ensureTunnelServer()
+                }
                 if self.tunnelConnected && !self.busy
                     && !self.pairing.isRunning
                     && (self.isForeground
