@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NovaForge — Sign &amp; install iPhone apps, right from your iPhone</title>
-<meta name="description" content="NovaForge pairs with your iPhone, signs apps with your own Apple ID, installs and refreshes them — no computer needed. Download the IPA or set up the Python version in a-Shell mini with one line.">
+<meta name="description" content="NovaForge pairs with your iPhone, signs apps with your own Apple ID, installs and refreshes them — no computer needed. Set it up in a-Shell mini with one line.">
 <meta name="theme-color" content="#07121f">
 <meta property="og:title" content="NovaForge">
 <meta property="og:description" content="Sign, install and refresh iPhone apps with your own Apple ID — right from your iPhone.">
@@ -14,37 +14,36 @@
 <style>
 :root{--bg:#050d18;--bg2:#07121f;--panel:rgba(16,32,52,.62);--panel2:rgba(20,40,64,.55);--line:rgba(159,216,255,.18);--line2:rgba(159,216,255,.32);--text:#eef6ff;--muted:#a9c2da;--faint:#7e97b2;--ice:#9fd8ff;--blue:#7ab8ff;--peach:#ffb089;--mint:#8fe3bd;--radius:22px;--max:1120px}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden;width:100%;
 background:radial-gradient(1100px 620px at 85% -10%,rgba(122,184,255,.20),transparent 60%),radial-gradient(900px 560px at -10% 22%,rgba(255,176,137,.13),transparent 58%),radial-gradient(800px 700px at 55% 115%,rgba(80,160,230,.14),transparent 60%),linear-gradient(180deg,var(--bg2),var(--bg) 42%,#040a13)}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.55;background-image:radial-gradient(1.4px 1.4px at 12% 18%,#cfeaff 50%,transparent 51%),radial-gradient(1px 1px at 78% 9%,#cfeaff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 34% 64%,#ffe2cd 50%,transparent 51%),radial-gradient(1px 1px at 62% 38%,#cfeaff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 91% 52%,#cfeaff 50%,transparent 51%),radial-gradient(1px 1px at 5% 82%,#cfeaff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 48% 88%,#ffe2cd 50%,transparent 51%),radial-gradient(1px 1px at 24% 40%,#cfeaff 50%,transparent 51%)}
 a{color:var(--ice);text-decoration:none}a:hover{text-decoration:underline}
-.wrap{max-width:var(--max);margin:0 auto;padding:0 22px;position:relative}
+.wrap{width:100%;max-width:var(--max);margin:0 auto;padding:0 22px;position:relative}
 nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);background:rgba(5,13,24,.66);border-bottom:1px solid var(--line)}
 .nav-in{display:flex;align-items:center;gap:14px;padding:13px 0}
-.brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:19px;color:var(--text)}
+.brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:19px;color:var(--text);white-space:nowrap}
 .brand:hover{text-decoration:none}
-.brand svg{width:34px;height:34px;border-radius:9px;box-shadow:0 6px 20px rgba(122,184,255,.35)}
+.brand svg{width:34px;height:34px;border-radius:9px;box-shadow:0 6px 20px rgba(122,184,255,.35);flex:0 0 auto}
 .nav-links{margin-left:auto;display:flex;gap:26px;font-size:15px}
-.nav-links a{color:var(--muted);font-weight:600}.nav-links a:hover{color:var(--text);text-decoration:none}
-@media(max-width:640px){.nav-links{gap:16px;font-size:14px}.nav-links .hide-s{display:none}}
-.hero{padding:86px 0 64px;text-align:center}
+.nav-links a{color:var(--muted);font-weight:600;white-space:nowrap}.nav-links a:hover{color:var(--text);text-decoration:none}
+.hero{padding:72px 0 56px;text-align:center}
 .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--line2);border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ice);background:rgba(122,184,255,.08)}
 .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px var(--mint)}
-h1{font-size:clamp(52px,10vw,96px);line-height:1.02;font-weight:850;letter-spacing:-.02em;margin:24px 0 8px;background:linear-gradient(100deg,#fff 8%,var(--ice) 42%,var(--blue) 62%,var(--peach) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.tagline{font-size:clamp(20px,3.4vw,29px);font-weight:650;color:#dcecfb;max-width:760px;margin:0 auto}
+h1{font-size:clamp(48px,11vw,96px);line-height:1.02;font-weight:850;letter-spacing:-.02em;margin:22px 0 8px;background:linear-gradient(100deg,#fff 8%,var(--ice) 42%,var(--blue) 62%,var(--peach) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tagline{font-size:clamp(20px,5.4vw,29px);font-weight:650;color:#dcecfb;max-width:760px;margin:0 auto;line-height:1.35}
 .hero p.sub{color:var(--muted);font-size:17px;max-width:680px;margin:16px auto 0}
-.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:36px}
-.btn{display:inline-flex;align-items:center;gap:10px;padding:16px 30px;border-radius:999px;font-size:17px;font-weight:750;transition:transform .15s ease}
+.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:32px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:16px 30px;border-radius:999px;font-size:17px;font-weight:750;transition:transform .15s ease;text-align:center}
 .btn:hover{text-decoration:none;transform:translateY(-2px)}
 .btn-primary{color:#0a1626;background:linear-gradient(120deg,var(--ice),var(--blue) 55%,var(--peach));box-shadow:0 14px 36px rgba(122,184,255,.38),inset 0 1px 0 rgba(255,255,255,.65)}
 .btn-ghost{color:var(--text);border:1px solid var(--line2);background:rgba(255,255,255,.05)}
 .btn-ghost:hover{background:rgba(255,255,255,.1)}
-.hero .note{margin-top:16px;font-size:14px;color:var(--faint)}.hero .note b{color:var(--muted)}
-.mock{margin:56px auto 0;max-width:340px;background:linear-gradient(170deg,rgba(24,48,76,.9),rgba(10,24,42,.92));border:1px solid var(--line2);border-radius:44px;padding:20px 18px 26px;text-align:left;box-shadow:0 34px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14)}
+.hero .note{margin-top:16px;font-size:14px;color:var(--faint)}
+.mock{margin:48px auto 0;width:100%;max-width:340px;background:linear-gradient(170deg,rgba(24,48,76,.9),rgba(10,24,42,.92));border:1px solid var(--line2);border-radius:44px;padding:20px 18px 26px;text-align:left;box-shadow:0 34px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14)}
 .mock .notch{width:104px;height:6px;border-radius:99px;background:rgba(255,255,255,.18);margin:2px auto 18px}
 .mock-head{display:flex;align-items:center;gap:10px;margin-bottom:16px}
-.mock-head svg{width:36px;height:36px;border-radius:10px}
+.mock-head svg{width:36px;height:36px;border-radius:10px;flex:0 0 auto}
 .mock-head .name{font-weight:800;font-size:18px;line-height:1.15}
 .mock-head .sub2{font-size:11px;letter-spacing:.18em;color:var(--faint);font-weight:700}
 .pills{margin-left:auto;display:flex;gap:6px}
@@ -57,53 +56,71 @@ h1{font-size:clamp(52px,10vw,96px);line-height:1.02;font-weight:850;letter-spaci
 .mstep .ok{margin-left:auto;font-size:11px;font-weight:800;color:var(--mint);border:1px solid rgba(143,227,189,.45);padding:2px 8px;border-radius:999px;white-space:nowrap}
 .mock-bar{margin-top:14px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;display:flex;justify-content:space-around;padding:10px 6px;font-size:11px;color:var(--faint);font-weight:700}
 .mock-bar .on{color:var(--ice)}
-section{padding:72px 0 8px}
+section{padding:64px 0 8px}
 .kicker{font-size:13px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--peach);text-align:center}
-h2{font-size:clamp(30px,5vw,44px);font-weight:820;letter-spacing:-.015em;text-align:center;margin:10px 0 12px}
+h2{font-size:clamp(28px,7vw,44px);font-weight:820;letter-spacing:-.015em;text-align:center;margin:10px 0 12px;line-height:1.15}
 .lede{color:var(--muted);text-align:center;max-width:700px;margin:0 auto;font-size:17px}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:44px}
-@media(max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:540px){.grid{grid-template-columns:1fr}}
+.panel{background:linear-gradient(160deg,var(--panel2),rgba(12,26,46,.72));border:1px solid var(--line2);border-radius:28px;padding:clamp(24px,5vw,46px);box-shadow:0 26px 60px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.1);margin-top:40px}
+.panel h3{font-size:clamp(22px,5.6vw,31px);font-weight:800;margin-bottom:10px;line-height:1.2}
+.panel p{color:var(--muted);font-size:16.5px;max-width:720px}
+.panel .cta{justify-content:flex-start;margin-top:24px}
+.panel .fine{font-size:14px;color:var(--faint);margin-top:14px}
+.setup-step{display:flex;gap:14px;align-items:flex-start;margin-top:26px}
+.setup-step .n{flex:0 0 auto;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:850;font-size:15px;background:linear-gradient(135deg,var(--ice),var(--blue));color:#0a1626;margin-top:2px}
+.setup-step .n.peach{background:linear-gradient(135deg,var(--peach),#ff8f6b)}
+.setup-step .body{flex:1;min-width:0}
+.setup-step h4{font-size:18px;line-height:1.3}
+.setup-step p{font-size:15.5px;margin-top:3px}
+.setup-step .cta{margin-top:14px}
+.cmd{display:flex;align-items:center;gap:10px;margin-top:14px;background:#040b15;border:1px solid var(--line2);border-radius:16px;padding:8px 8px 8px 16px;max-width:100%}
+.cmd code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;color:#cfeaff;overflow-x:auto;white-space:nowrap;flex:1;min-width:0;padding:8px 0;-webkit-overflow-scrolling:touch}
+.copy{flex:0 0 auto;border:0;cursor:pointer;font:inherit;font-weight:750;font-size:14px;color:#0a1626;background:linear-gradient(120deg,var(--ice),var(--peach));border-radius:11px;padding:11px 18px}
+.copy:hover{opacity:.88}.copy.done{background:linear-gradient(120deg,var(--mint),#5fd3a5)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px 22px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:border-color .15s,transform .15s}
 .card:hover{border-color:var(--line2);transform:translateY(-3px)}
 .card .icon{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;margin-bottom:15px;background:linear-gradient(140deg,rgba(159,216,255,.22),rgba(255,176,137,.16));border:1px solid var(--line2)}
 .card .icon svg{width:24px;height:24px;stroke:var(--ice);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .card h3{font-size:18px;margin-bottom:6px}.card p{font-size:15px;color:var(--muted)}
-.panel{background:linear-gradient(160deg,var(--panel2),rgba(12,26,46,.72));border:1px solid var(--line2);border-radius:28px;padding:clamp(26px,5vw,46px);box-shadow:0 26px 60px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.1)}
-.panel h3{font-size:clamp(23px,3.6vw,31px);font-weight:800;margin-bottom:10px}
-.panel p{color:var(--muted);font-size:16.5px;max-width:720px}
-.panel .cta{justify-content:flex-start;margin-top:26px}
-.panel .fine{font-size:14px;color:var(--faint);margin-top:14px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:44px}
-@media(max-width:860px){.two{grid-template-columns:1fr}}
-.cmd{display:flex;align-items:center;gap:10px;margin-top:22px;background:#040b15;border:1px solid var(--line2);border-radius:16px;padding:8px 8px 8px 18px}
-.cmd code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14.5px;color:#cfeaff;overflow-x:auto;white-space:nowrap;flex:1;padding:8px 0}
-.copy{flex:0 0 auto;border:0;cursor:pointer;font:inherit;font-weight:750;font-size:14px;color:#0a1626;background:linear-gradient(120deg,var(--ice),var(--peach));border-radius:11px;padding:11px 18px}
-.copy:hover{opacity:.88}.copy.done{background:linear-gradient(120deg,var(--mint),#5fd3a5)}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px}
-@media(max-width:860px){.steps{grid-template-columns:1fr}}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
 .step-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:28px 24px}
 .step-card .big{font-size:52px;font-weight:850;line-height:1;background:linear-gradient(120deg,var(--ice),var(--peach));-webkit-background-clip:text;background-clip:text;color:transparent}
 .step-card h3{font-size:19px;margin:14px 0 7px}.step-card p{color:var(--muted);font-size:15.5px}
-.credits{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:40px}
-@media(max-width:860px){.credits{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:540px){.credits{grid-template-columns:1fr}}
-.credit{display:block;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px;color:var(--text)}
-.credit:hover{text-decoration:none;border-color:var(--line2);background:var(--panel2)}
-.credit b{font-size:16.5px}.credit span{display:block;color:var(--muted);font-size:14px;margin-top:3px}
-.credit .go{color:var(--ice);font-size:13px;font-weight:700;margin-top:8px}
-footer{margin-top:88px;border-top:1px solid var(--line);padding:38px 0 46px;color:var(--faint);font-size:14.5px}
+footer{margin-top:80px;border-top:1px solid var(--line);padding:38px 0 46px;color:var(--faint);font-size:14.5px}
 .foot{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .foot .brand{font-size:16px}
-.foot .flinks{margin-left:auto;display:flex;gap:22px}
+.foot .flinks{margin-left:auto;display:flex;gap:22px;flex-wrap:wrap}
 .foot a{color:var(--muted);font-weight:600}.foot a:hover{color:var(--text);text-decoration:none}
 .foot .fine{width:100%;margin-top:8px}
+.credits{width:100%;margin-top:18px;padding-top:18px;border-top:1px solid var(--line);font-size:14.5px;color:var(--muted)}
+.credits b{color:var(--text)}
+@media(max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:860px){.steps{grid-template-columns:1fr}}
+@media(max-width:640px){
+.wrap{padding:0 18px}
+.nav-links{gap:16px;font-size:14px}.nav-links .hide-s{display:none}
+.brand{font-size:17px}.brand svg{width:30px;height:30px}
+.hero{padding:48px 0 40px}
+h1{font-size:clamp(44px,14vw,60px)}
+.hero p.sub{font-size:16px}
+.cta{flex-direction:column;align-items:stretch}
+.cta .btn{width:100%}
+.panel .cta .btn{width:100%}
+.setup-step .cta .btn{width:100%}
+.mock{max-width:100%}
+section{padding:48px 0 4px}
+.grid{grid-template-columns:1fr}
+.cmd{padding-left:12px}
+.cmd code{font-size:13px}
+.copy{padding:11px 14px}
+.foot .flinks{margin-left:0}
+}
 </style>
 </head>
 <body>
 <nav><div class="wrap nav-in">
 <a class="brand" href="#"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fd8ff"/><stop offset=".55" stop-color="#7ab8ff"/><stop offset="1" stop-color="#ffb089"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="#0a1a2e"/><path d="M32 8l5.2 16.6L54 30l-16.8 5.4L32 52l-5.2-16.6L10 30l16.8-5.4z" fill="url(#lg1)"/><circle cx="32" cy="30" r="4.5" fill="#fff"/></svg>NovaForge</a>
-<div class="nav-links"><a href="#features" class="hide-s">Features</a><a href="#download">Download</a><a href="#python" class="hide-s">Python</a><a href="#credits" class="hide-s">Credits</a><a href="https://github.com/starlight11ee-sudo/NovaForge">GitHub</a></div>
+<div class="nav-links"><a href="#setup">Setup</a><a href="#app">App</a><a href="#features" class="hide-s">Features</a><a href="https://github.com/starlight11ee-sudo/NovaForge">GitHub</a></div>
 </div></nav>
 
 <header class="hero"><div class="wrap">
@@ -112,10 +129,10 @@ footer{margin-top:88px;border-top:1px solid var(--line);padding:38px 0 46px;colo
 <p class="tagline">Sign, install and refresh iPhone apps — right from your iPhone.</p>
 <p class="sub">NovaForge pairs with your iPhone over its own tunnel, signs apps with your own Apple&nbsp;ID, and keeps them alive with one-tap refresh. No Mac, no PC, no cables — everything happens on the device in your hand.</p>
 <div class="cta">
-<a class="btn btn-primary" href="https://github.com/starlight11ee-sudo/NovaForge/releases/download/v0.10.16/NovaForge.ipa"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0l-5-5m5 5l5-5M4 21h16"/></svg>Download NovaForge IPA</a>
-<a class="btn btn-ghost" href="#python">Python version — one line</a>
+<a class="btn btn-primary" href="#setup">Get started — setup first</a>
+<a class="btn btn-ghost" href="#features">See what it does</a>
 </div>
-<p class="note">The IPA is <b>unsigned</b> — sign it once with the Python version below and it opens already paired and signed in.</p>
+<p class="note">Setup takes a few minutes, once. After that, NovaForge looks after itself — and every app you install.</p>
 
 <div class="mock" aria-hidden="true">
 <div class="notch"></div>
@@ -131,6 +148,53 @@ footer{margin-top:88px;border-top:1px solid var(--line);padding:38px 0 46px;colo
 </div>
 </div></header>
 
+<section id="setup"><div class="wrap">
+<p class="kicker">Start here</p>
+<h2>Set up NovaForge</h2>
+<p class="lede">The setup comes first — it pairs with your iPhone and signs the NovaForge app for you. Two free App Store apps and one line to paste.</p>
+
+<div class="panel">
+<h3>Terminal setup</h3>
+<p>Everything runs on your iPhone. Install the two apps below, paste one line, and NovaForge sets itself up.</p>
+
+<div class="setup-step"><span class="n">1</span><div class="body">
+<h4>Get a-Shell mini</h4>
+<p>The free terminal where the NovaForge setup runs.</p>
+<div class="cta"><a class="btn btn-primary" href="https://apps.apple.com/us/app/a-shell-mini/id1543537943">Get a-Shell mini</a></div>
+</div></div>
+
+<div class="setup-step"><span class="n">2</span><div class="body">
+<h4>Get WireGuard</h4>
+<p>The tunnel app NovaForge uses to link to your iPhone.</p>
+<div class="cta"><a class="btn btn-primary" href="https://apps.apple.com/us/app/wireguard/id1441195209">Get WireGuard</a></div>
+</div></div>
+
+<div class="setup-step"><span class="n peach">3</span><div class="body">
+<h4>Run the one-line install</h4>
+<p>Open a-Shell mini, paste this line and press Return. NovaForge installs itself. Run the same line again any time to update — your pairing and Apple ID stay put.</p>
+<div class="cmd"><code id="install-cmd">curl -fsSL https://darkstars.cv/install.sh | sh</code><button class="copy" id="copy-btn" type="button">Copy</button></div>
+<p class="fine">After setup, just type <b>x</b> in a-Shell mini to open NovaForge.</p>
+</div></div>
+
+<div class="setup-step"><span class="n peach">4</span><div class="body">
+<h4>Pair and sign in</h4>
+<p>On Wi-Fi, pair your iPhone with the code NovaForge shows you, then sign in with your Apple ID. Your certificate is created once and reused — no surprise revokes. Then sign and install the NovaForge app below.</p>
+</div></div>
+</div>
+</div></section>
+
+<section id="app"><div class="wrap">
+<p class="kicker">Then the app</p>
+<h2>The NovaForge app</h2>
+<p class="lede">Once the setup is done, download the app and sign it with your setup. It opens already paired and signed in — nothing to set up twice.</p>
+<div class="panel">
+<h3>Download NovaForge</h3>
+<p>The IPA is <b>unsigned</b> — sign it once with the setup above and install. Because the setup embeds your pairing, signing key and Apple ID session, NovaForge opens ready to use.</p>
+<div class="cta"><a class="btn btn-primary" href="https://github.com/starlight11ee-sudo/NovaForge/releases/download/v0.10.16/NovaForge.ipa"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0l-5-5m5 5l5-5M4 21h16"/></svg>Download NovaForge IPA</a></div>
+<p class="fine">Direct download from GitHub Releases. Prefer to build it yourself? The <a href="https://github.com/starlight11ee-sudo/NovaForge">source is on GitHub</a>, and every <a href="https://github.com/starlight11ee-sudo/NovaForge/actions">build</a> is public.</p>
+</div>
+</div></section>
+
 <section id="features"><div class="wrap">
 <p class="kicker">Everything on-device</p>
 <h2>One app, the whole pipeline</h2>
@@ -140,30 +204,10 @@ footer{margin-top:88px;border-top:1px solid var(--line);padding:38px 0 46px;colo
 <div class="card"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></div><h3>Apple ID signing</h3><p>Sign in with your own Apple ID, two-factor included. Your certificate is created once and reused — no surprise revokes.</p></div>
 <div class="card"><div class="icon"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg></div><h3>Sign &amp; install</h3><p>Pick an IPA from your saved library and install it in one tap, with real icons and honest progress the whole way.</p></div>
 <div class="card"><div class="icon"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-2.6-6.4"/><path d="M21 3v6h-6"/></svg></div><h3>One-tap refresh</h3><p>Free certificates last seven days. Refresh renews the profile in place — your apps and their data stay exactly as they are.</p></div>
-<div class="card"><div class="icon"><svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></div><h3>JIT enablement</h3><p>StikDebug-style JIT for emulators and more, with Universal, Legacy and Detach scripts chosen per app.</p></div>
+<div class="card"><div class="icon"><svg viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L9.5 22 19 10h-6.5z"/></svg></div><h3>JIT enablement</h3><p>Emulator-style JIT with Universal, Legacy and Detach scripts chosen per app, all pairing-installed apps included.</p></div>
 <div class="card"><div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a15 15 0 010 18M3.5 9h17M3.5 15h17"/></svg></div><h3>Mobile-data refresh</h3><p>Link over a loopback VPN with mobile data off, switch it back on, and refresh anywhere — no Wi-Fi network required.</p></div>
 <div class="card"><div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 15l5-5 4 4 3-3 6 6"/></svg></div><h3>Themes &amp; icons</h3><p>Ten animated themes, light and dark modes, transparent glass, a custom colour, and eight selectable app icons.</p></div>
 <div class="card"><div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg></div><h3>LiveContainer ready</h3><p>Send your certificate straight into LiveContainer, or save the .p12 and pairing file to Files whenever you need them.</p></div>
-</div>
-</div></section>
-
-<section id="download"><div class="wrap">
-<p class="kicker">Get NovaForge</p>
-<h2>Two ways in</h2>
-<p class="lede">Start with the Python version to sign the app once — after that, NovaForge looks after itself, and every other app you install.</p>
-<div class="two">
-<div class="panel">
-<h3>The NovaForge app</h3>
-<p>Download the unsigned IPA, sign it with the Python version, and install. Because the Python app embeds your pairing, signing key and Apple ID session, NovaForge opens already paired and signed in — nothing to set up twice.</p>
-<div class="cta"><a class="btn btn-primary" href="https://github.com/starlight11ee-sudo/NovaForge/releases/download/v0.10.16/NovaForge.ipa"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0l-5-5m5 5l5-5M4 21h16"/></svg>Download NovaForge IPA</a></div>
-<p class="fine">Direct download from GitHub Releases. Prefer to build it yourself? The <a href="https://github.com/starlight11ee-sudo/NovaForge">source is on GitHub</a>, and every <a href="https://github.com/starlight11ee-sudo/NovaForge/actions">build</a> is public.</p>
-</div>
-<div class="panel" id="python">
-<h3>The Python version</h3>
-<p>Runs in <a href="https://github.com/holzschu/a-shell">a-Shell mini</a> (free on the App Store). Paste one line, press Return, and NovaForge installs itself. Run the same line again any time to update — your pairing and Apple ID stay put.</p>
-<div class="cmd"><code id="install-cmd">curl -fsSL https://darkstars.cv/install.sh | sh</code><button class="copy" id="copy-btn" type="button">Copy</button></div>
-<p class="fine">After setup, just type <b>x</b> in a-Shell mini to open NovaForge.</p>
-</div>
 </div>
 </div></section>
 
@@ -178,25 +222,11 @@ footer{margin-top:88px;border-top:1px solid var(--line);padding:38px 0 46px;colo
 </div>
 </div></section>
 
-<section id="credits"><div class="wrap">
-<p class="kicker">Standing on great work</p>
-<h2>Credits</h2>
-<p class="lede">NovaForge is built on the shoulders of open-source projects and the people behind them. Thank you.</p>
-<div class="credits">
-<a class="credit" href="https://github.com/StephenDev0/StikDebug"><b>StikDebug</b><span>On-device JIT enablement and the script model NovaForge follows.</span><span class="go">github.com/StephenDev0/StikDebug →</span></a>
-<a class="credit" href="https://github.com/LiveContainer/LiveContainer"><b>LiveContainer</b><span>Run apps inside a container; NovaForge exports its certificate for it.</span><span class="go">github.com/LiveContainer/LiveContainer →</span></a>
-<a class="credit" href="https://github.com/SideStore/SideStore"><b>SideStore</b><span>The loopback-VPN approach to on-device signing and refreshing.</span><span class="go">github.com/SideStore/SideStore →</span></a>
-<a class="credit" href="https://github.com/doronz88/pymobiledevice3"><b>pymobiledevice3</b><span>The device protocols — pairing, RSD, installation — documented and implemented.</span><span class="go">github.com/doronz88/pymobiledevice3 →</span></a>
-<a class="credit" href="https://github.com/doronz88/DeveloperDiskImage"><b>DeveloperDiskImage</b><span>Developer disk images that make JIT and debugging services available.</span><span class="go">github.com/doronz88/DeveloperDiskImage →</span></a>
-<a class="credit" href="https://www.wireguard.com"><b>WireGuard</b><span>The fast, modern tunnel protocol behind the NovaForge phone link.</span><span class="go">wireguard.com →</span></a>
-<a class="credit" href="https://github.com/holzschu/a-shell"><b>a-Shell</b><span>The iOS terminal that hosts the Python version of NovaForge.</span><span class="go">github.com/holzschu/a-shell →</span></a>
-</div>
-</div></section>
-
 <footer><div class="wrap foot">
 <a class="brand" href="#"><svg viewBox="0 0 64 64" aria-hidden="true" style="width:26px;height:26px"><defs><linearGradient id="lg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fd8ff"/><stop offset=".55" stop-color="#7ab8ff"/><stop offset="1" stop-color="#ffb089"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="#0a1a2e"/><path d="M32 8l5.2 16.6L54 30l-16.8 5.4L32 52l-5.2-16.6L10 30l16.8-5.4z" fill="url(#lg3)"/><circle cx="32" cy="30" r="4.5" fill="#fff"/></svg>NovaForge</a>
-<div class="flinks"><a href="https://darkstars.cv/">darkstars.cv</a><a href="https://github.com/starlight11ee-sudo/NovaForge">GitHub</a><a href="https://github.com/starlight11ee-sudo/NovaForge/actions">Builds</a><a href="#download">Download</a></div>
+<div class="flinks"><a href="https://darkstars.cv/">darkstars.cv</a><a href="#setup">Setup</a><a href="#app">App</a><a href="https://github.com/starlight11ee-sudo/NovaForge">GitHub</a><a href="https://github.com/starlight11ee-sudo/NovaForge/actions">Builds</a></div>
 <p class="fine">NovaForge signs apps with your own Apple ID for your own device. The signed NovaForge IPA contains your pairing and session — please don't share it. Not affiliated with Apple Inc.</p>
+<p class="credits"><b>Credits</b> — NovaForge is built on the work of <b>BariStore</b> and <b>Siboot</b>. Thank you.</p>
 </div></footer>
 
 <script>
