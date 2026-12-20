@@ -93,7 +93,7 @@
 
   <section class="glass install" aria-labelledby="inst">
     <h2 id="inst">Install</h2>
-    <code class="cmd" id="cmd" tabindex="0"><i>curl</i> -fsSL https://starlight11ee-sudo.github.io/NovaForge/install.sh | sh</code>
+    <code class="cmd" id="cmd" tabindex="0"><i>curl</i> -fsSL https://darkstars.cv/install.sh | sh</code>
     <button class="copy" id="copy" type="button">Copy command</button>
     <p class="hint">Open a-Shell mini, paste the line, and press Return.</p>
   </section>
@@ -132,7 +132,7 @@
 <p><a href="https://github.com/starlight11ee-sudo/NovaForge/actions">Download the latest NovaForge IPA (GitHub Actions builds)</a></p>
 <p><a href="https://github.com/starlight11ee-sudo/NovaForge">NovaForge on GitHub</a></p>
 <p>Install NovaForge in a-Shell mini with one line:</p>
-<pre><code>curl -fsSL https://starlight11ee-sudo.github.io/NovaForge/install.sh | sh</code></pre>
+<pre><code>curl -fsSL https://darkstars.cv/install.sh | sh</code></pre>
 <p>After installing, just type <code>x</code> in a-Shell mini to open NovaForge. Run the line again to update.</p>
 </section>
 <h2 class="sec">Credits</h2>
@@ -149,7 +149,7 @@
 <script>
 (function(){
   /* copy button */
-  var btn=document.getElementById('copy'), txt='curl -fsSL https://starlight11ee-sudo.github.io/NovaForge/install.sh | sh', t;
+  var btn=document.getElementById('copy'), txt='curl -fsSL https://darkstars.cv/install.sh | sh', t;
   function ok(){ btn.textContent='Copied'; btn.classList.add('done'); clearTimeout(t); t=setTimeout(function(){ btn.textContent='Copy command'; btn.classList.remove('done'); },2200); }
   function fallback(){
     var r=document.createRange(); r.selectNodeContents(document.getElementById('cmd'));

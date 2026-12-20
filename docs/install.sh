@@ -1,6 +1,6 @@
 #!/bin/sh
 # NovaForge for a-Shell mini. One-line install:
-#   curl -fsSL https://starlight11ee-sudo.github.io/NovaForge/install.sh | sh
+#   curl -fsSL https://darkstars.cv/install.sh | sh
 # Replace YOUR-DOMAIN with your own domain after connecting it (see README.md).
 # Installs into the hidden folder Documents/.novaforge and adds the command `x`
 # (type x and press Return to open NovaForge). Run the line again to update;
@@ -9,7 +9,7 @@
 if [ "$TERM_PROGRAM" != "a-Shell" ]; then
   echo "NovaForge runs in a-Shell mini (free on the App Store)."
   echo "Open it and run:"
-  echo "  curl -fsSL https://starlight11ee-sudo.github.io/NovaForge/install.sh | sh"
+  echo "  curl -fsSL https://darkstars.cv/install.sh | sh"
   exit 0
 fi
 
