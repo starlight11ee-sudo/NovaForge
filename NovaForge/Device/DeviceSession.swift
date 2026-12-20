@@ -680,19 +680,15 @@ fileprivate struct DeviceServiceSnapshot {
 private enum DeviceRoute {
     static let loopback = "10.7.0.1"
     static let pairingPort: UInt16 = 49152
-    static let noVPN =
-        "No answer through the tunnel yet. Keep NovaForge open, "
-        + "turn Mobile Data OFF and keep the Wi-Fi switch ON "
-        + "(after pairing you do not need to join a Wi-Fi "
-        + "network), turn the tunnel on in a loopback VPN "
-        + "app (WireGuard only links on Wi-Fi), "
-        + "come back to NovaForge and wait a few seconds for "
-        + "the handshake. Once Linked, turn Mobile Data back ON."
+    // Python DEV_HINT, word for word.
+    static let devHint =
+        "Turn Mobile Data OFF from Control Center, keep Wi-Fi "
+        + "and VPN ON, then tap Connect. After 'Connected', "
+        + "turn Mobile Data back ON."
+    static let noVPN = "Not connected. " + devHint
     static let noRoute =
         "No connection to the device through the tunnel. "
-        + "Mobile Data OFF, Wi-Fi switch ON (no Wi-Fi network "
-        + "needed after pairing), loopback VPN tunnel on "
-        + "(WireGuard only links on Wi-Fi), then try again."
+        + devHint
 
     /// The tunnel echo decides, not Wi-Fi. Python gated on en0
     /// having an IPv4 address before even trying, which blocks
