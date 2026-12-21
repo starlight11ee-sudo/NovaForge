@@ -5,232 +5,150 @@
 <meta name="theme-color" content="#04101d">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NovaForge — Sign &amp; install iPhone apps, no computer</title>
-<meta name="description" content="NovaForge signs, installs and refreshes iPhone apps with your own Apple ID — right from your iPhone. Use the app, or the a-Shell setup. Your choice.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a2238'/%3E%3Cpath d='M32 8 L38 26 L56 32 L38 38 L32 56 L26 38 L8 32 L26 26 Z' fill='%237fd4ff'/%3E%3C/svg%3E">
+<meta name="description" content="NovaForge pairs with your iPhone, signs apps with your own Apple ID and keeps them refreshed — right from your iPhone. No Mac, no PC, no cables.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23062038'/%3E%3Cpath d='M50 10 L58 42 L90 50 L58 58 L50 90 L42 58 L10 50 L42 42 Z' fill='%237fd4ff'/%3E%3C/svg%3E">
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
-html,body{background:#04101d !important;overscroll-behavior-y:none;overflow-x:hidden;width:100%}
-body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#eef7ff;line-height:1.6;-webkit-text-size-adjust:100%;min-height:100dvh;overflow-x:hidden}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-text-size-adjust:100%}
+html,body{width:100%;overflow-x:hidden;background:#04101d}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:#eaf6ff;line-height:1.55;min-height:100dvh;
+background:radial-gradient(900px 520px at 85% -10%,rgba(56,182,232,.28),transparent 60%),radial-gradient(760px 520px at -10% 22%,rgba(45,212,191,.16),transparent 60%),linear-gradient(180deg,#04101d,#06182b 55%,#04101d)}
 a{color:#7fd4ff;text-decoration:none}
-a:hover{text-decoration:underline}
-.wrap{width:100%;max-width:1080px;margin:0 auto;padding:0 24px}
-.glow{position:fixed;inset:0;z-index:-1;background:
- radial-gradient(700px 420px at 85% -5%,rgba(56,182,232,.20),transparent 65%),
- radial-gradient(800px 500px at -10% 30%,rgba(20,120,180,.22),transparent 65%),
- radial-gradient(600px 400px at 60% 110%,rgba(127,212,255,.10),transparent 65%),
- #04101d}
-header{padding:26px 0 6px}
-.head-in{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:14px;font-weight:800;font-size:30px;letter-spacing:-.02em;color:#fff;white-space:nowrap}
-.brand:hover{text-decoration:none}
-.brand svg{width:54px;height:54px;border-radius:14px;box-shadow:0 10px 30px rgba(56,182,232,.35);flex:0 0 auto}
-.head-links{margin-left:auto;display:flex;gap:26px;font-size:16px}
-.head-links a{color:#a9cbe4;font-weight:600;white-space:nowrap}
-.head-links a:hover{color:#fff;text-decoration:none}
-.hero{padding:64px 0 30px}
-.eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:13px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#7fd4ff;border:1px solid rgba(127,212,255,.4);border-radius:99px;padding:7px 16px;background:rgba(56,182,232,.07)}
-.eyebrow i{width:8px;height:8px;border-radius:50%;background:#7dffc0;box-shadow:0 0 10px #7dffc0}
-h1{font-size:clamp(52px,9vw,96px);line-height:1.02;letter-spacing:-.035em;font-weight:800;margin:26px 0 18px}
-h1 .grad{background:linear-gradient(92deg,#7fd4ff,#38b6e8 45%,#2dd4bf);-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero p.lead{font-size:clamp(18px,2.6vw,22px);color:#c3dcee;max-width:640px}
-.hero p.lead b{color:#fff}
-.choose{padding:34px 0 10px}
-.choose h2,.section h2{font-size:clamp(28px,4.5vw,40px);letter-spacing:-.025em;font-weight:800;margin-bottom:8px}
-.choose .sub,.section .sub{color:#93b4cc;margin-bottom:28px;max-width:620px}
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:22px}.cards>*{min-width:0}
-.card{border-radius:26px;padding:32px 30px;background:linear-gradient(165deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column}
-.card.app{border-color:rgba(127,212,255,.45);box-shadow:0 24px 60px rgba(56,182,232,.12)}
-.card .tag{font-size:12px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;margin-bottom:14px}
-.card.app .tag{color:#7fd4ff}.card.shell .tag{color:#2dd4bf}
-.card h3{font-size:27px;letter-spacing:-.02em;margin-bottom:10px}
-.card p{color:#b9d2e6;font-size:16px;margin-bottom:20px}
-.card ul{list-style:none;margin-bottom:26px}
-.card li{padding:7px 0 7px 30px;position:relative;color:#e2f0fb;font-size:15.5px}
-.card li::before{content:"✓";position:absolute;left:0;top:7px;width:20px;height:20px;border-radius:50%;background:rgba(125,255,192,.15);color:#7dffc0;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
-.spacer{flex:1}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:17px;border-radius:16px;padding:16px 26px;width:100%;text-align:center}
-.btn:hover{text-decoration:none;transform:translateY(-1px)}
-.btn-ice{background:linear-gradient(92deg,#7fd4ff,#38b6e8);color:#03202e;box-shadow:0 14px 34px rgba(56,182,232,.35)}
-.btn-ghost{background:rgba(255,255,255,.07);color:#fff;border:1px solid rgba(255,255,255,.22)}
-.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-.note{font-size:13.5px;color:#84a8c2;margin-top:14px;text-align:center}
-.cmd{display:flex;align-items:stretch;gap:10px;background:#020b14;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px 8px 8px 16px;margin-bottom:12px}
-.cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14.5px;color:#bdeaff;align-self:center;padding:8px 0}
-.cmd button{background:linear-gradient(92deg,#2dd4bf,#0ea5c6);color:#fff;border:0;border-radius:10px;font-weight:800;font-size:14px;padding:10px 18px;cursor:pointer;flex:0 0 auto}
-.or{display:flex;align-items:center;gap:16px;color:#6f96b4;font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:26px 0 0}
-.or::before,.or::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.14)}
-.section{padding:70px 0 10px}
-.feat{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.feat>*,.steps>*{min-width:0}
-.f{border-radius:20px;padding:26px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09)}
-.f .ic{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:linear-gradient(140deg,rgba(127,212,255,.25),rgba(45,212,191,.25));margin-bottom:16px}
-.f .ic svg{width:24px;height:24px;stroke:#7fd4ff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.f h3{font-size:18px;margin-bottom:7px}
-.f p{color:#93b4cc;font-size:15px}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.step{padding:26px;border-radius:20px;background:linear-gradient(165deg,rgba(20,120,180,.14),rgba(255,255,255,.02));border:1px solid rgba(45,212,191,.25)}
-.step .n{font-size:44px;font-weight:800;letter-spacing:-.03em;background:linear-gradient(92deg,#7fd4ff,#2dd4bf);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
-.step h3{margin:12px 0 7px;font-size:19px}
-.step p{color:#b9d2e6;font-size:15px}
-footer{margin-top:80px;border-top:1px solid rgba(255,255,255,.1);padding:38px 0 52px;color:#84a8c2;font-size:15px}
-.foot-in{display:flex;flex-wrap:wrap;gap:18px 34px;align-items:center;margin-bottom:20px}
-.foot-in .brand{font-size:22px}.foot-in .brand svg{width:38px;height:38px;border-radius:10px}
-.foot-links{display:flex;gap:24px;flex-wrap:wrap}
-.foot-links a{color:#a9cbe4;font-weight:600}
-.credits{margin-top:22px;padding-top:20px;border-top:1px solid rgba(255,255,255,.08)}
-.credits b{color:#fff}
-@media(max-width:820px){.feat{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr}}
-@media(max-width:640px){
- .wrap{padding:0 18px;max-width:100%}
- .hero p.lead,.choose .sub,.section .sub{max-width:100%}
- .brand{font-size:24px}.brand svg{width:44px;height:44px}
- .head-links{gap:18px;font-size:15px}
- .hero{padding:40px 0 18px}
- .cards{grid-template-columns:1fr}
- .card{padding:26px 22px}
- .feat{grid-template-columns:1fr}
- .btn-row{grid-template-columns:1fr}
- .section{padding:52px 0 6px}
+.wrap{width:100%;max-width:1080px;margin:0 auto;padding:0 20px}
+header{padding:22px 0 6px}
+.head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{width:56px;height:56px;border-radius:16px;background:linear-gradient(145deg,#0a2c47,#062038);display:grid;place-items:center;box-shadow:0 10px 30px rgba(56,182,232,.35);flex:0 0 auto}
+.logo svg{width:36px;height:36px}
+.brand{font-size:32px;font-weight:850;letter-spacing:-.02em;line-height:1}
+.brand small{display:block;font-size:11px;letter-spacing:.34em;color:#8fd8ff;font-weight:700;margin-top:5px}
+nav{margin-left:auto;display:flex;gap:20px;font-size:15px;font-weight:650}
+nav a{color:#b9d9ee}
+.hero{padding:44px 0 10px;text-align:left}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(127,212,255,.4);color:#aee6ff;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:750;letter-spacing:.16em}
+.dot{width:8px;height:8px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 12px #2dd4bf}
+h1{font-size:clamp(40px,9vw,72px);line-height:1.04;letter-spacing:-.03em;margin:20px 0 16px;font-weight:880}
+.grad{background:linear-gradient(92deg,#aee6ff,#38b6e8 55%,#2dd4bf);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:clamp(17px,4.4vw,21px);color:#c4dff2;max-width:640px}
+section{padding:38px 0 6px}
+.kicker{color:#2dd4bf;font-size:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase}
+h2{font-size:clamp(28px,6.5vw,42px);letter-spacing:-.02em;margin:8px 0 10px}
+.lead{color:#b9d9ee;max-width:640px;margin-bottom:22px}
+.card{background:linear-gradient(160deg,rgba(127,212,255,.10),rgba(127,212,255,.03));border:1px solid rgba(127,212,255,.22);border-radius:26px;padding:22px;box-shadow:0 18px 44px rgba(0,0,0,.35)}
+.step{display:flex;gap:14px;align-items:flex-start;margin-bottom:18px}
+.num{width:34px;height:34px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-weight:850;color:#03202e;background:linear-gradient(145deg,#aee6ff,#2dd4bf)}
+.step h3{font-size:19px;margin-bottom:3px}
+.step p{color:#b9d9ee;font-size:15px}
+.apps{display:grid;grid-template-columns:1fr;gap:14px;margin:6px 0 22px}
+.app{display:flex;gap:16px;align-items:center;background:rgba(4,20,36,.55);border:1px solid rgba(127,212,255,.20);border-radius:22px;padding:16px;min-width:0}
+.app img{width:72px;height:72px;border-radius:18px;flex:0 0 auto;box-shadow:0 8px 22px rgba(0,0,0,.4)}
+.app .info{min-width:0;flex:1}
+.app h4{font-size:19px}
+.app p{color:#a9cbe2;font-size:14px;margin-top:2px}
+.get{flex:0 0 auto;background:linear-gradient(145deg,#38b6e8,#2dd4bf);color:#03202e;font-weight:850;padding:11px 22px;border-radius:999px;font-size:15px}
+.cmd{display:flex;gap:10px;align-items:center;background:#02101e;border:1px solid rgba(127,212,255,.28);border-radius:16px;padding:14px 14px 14px 18px;margin:6px 0 12px}
+.cmd code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14.5px;color:#aee6ff;padding-bottom:2px}
+.copy{flex:0 0 auto;border:0;cursor:pointer;background:linear-gradient(145deg,#38b6e8,#2dd4bf);color:#03202e;font-weight:850;padding:10px 18px;border-radius:999px;font-size:14px}
+.note{color:#8fb8d4;font-size:14px}
+.note code{font-family:ui-monospace,Menlo,monospace;color:#aee6ff;background:rgba(127,212,255,.12);padding:1px 7px;border-radius:7px}
+.bigbtn{display:block;text-align:center;background:linear-gradient(145deg,#38b6e8,#2dd4bf);color:#03202e;font-weight:880;font-size:18px;padding:17px 22px;border-radius:999px;box-shadow:0 14px 34px rgba(56,182,232,.35);margin:16px 0 12px}
+.ghost{display:block;text-align:center;border:1px solid rgba(127,212,255,.35);color:#aee6ff;font-weight:750;padding:14px 22px;border-radius:999px;margin-top:10px}
+.feats{display:grid;grid-template-columns:1fr;gap:14px}
+.feat{background:linear-gradient(160deg,rgba(127,212,255,.09),rgba(127,212,255,.02));border:1px solid rgba(127,212,255,.18);border-radius:22px;padding:20px;min-width:0}
+.feat .ic{font-size:24px;margin-bottom:8px}
+.feat h3{font-size:17px;margin-bottom:4px}
+.feat p{color:#a9cbe2;font-size:14.5px}
+footer{margin-top:48px;border-top:1px solid rgba(127,212,255,.16);padding:28px 0 44px;color:#8fb8d4;font-size:14.5px}
+footer .fl{display:flex;gap:20px;flex-wrap:wrap;margin:14px 0;font-weight:650}
+.credits{margin-top:16px;color:#b9d9ee}
+.credits b{color:#eaf6ff}
+@media(min-width:720px){
+ .apps{grid-template-columns:1fr 1fr}
+ .feats{grid-template-columns:repeat(3,1fr)}
+ .hero{padding-top:64px}
+ .bigbtn,.ghost{display:inline-block;padding-left:34px;padding-right:34px}
+ .ghost{margin-left:12px}
+}
+@media(max-width:480px){
+ .wrap{padding:0 16px}
+ nav{gap:14px;font-size:14px;margin-left:0;width:100%}
+ .brand{font-size:28px}.logo{width:50px;height:50px}
+ .app img{width:62px;height:62px;border-radius:15px}
+ .get{padding:10px 17px}
 }
 </style>
 </head>
 <body>
-<div class="glow"></div>
 <div class="wrap">
+<header><div class="head">
+<div class="logo"><svg viewBox="0 0 100 100"><path d="M50 8 L59 41 L92 50 L59 59 L50 92 L41 59 L8 50 L41 41 Z" fill="#7fd4ff"/></svg></div>
+<div class="brand">NovaForge<small>SIGN · INSTALL · REFRESH</small></div>
+<nav><a href="#setup">Setup</a><a href="#app">App</a><a href="#features">Features</a><a href="https://github.com/starlight11ee-sudo/NovaForge">GitHub</a></nav>
+</div></header>
 
-<header>
-  <div class="head-in">
-    <a class="brand" href="/">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0a2238"/><path d="M32 8 L38 26 L56 32 L38 38 L32 56 L26 38 L8 32 L26 26 Z" fill="#7fd4ff"/></svg>
-      NovaForge
-    </a>
-    <nav class="head-links">
-      <a href="#choose">Get it</a>
-      <a href="#features">Features</a>
-      <a href="https://github.com/starlight11ee-sudo/NovaForge">GitHub</a>
-    </nav>
-  </div>
-</header>
+<div class="hero">
+<span class="pill"><span class="dot"></span>NO COMPUTER NEEDED</span>
+<h1>Sign &amp; install iPhone apps.<br><span class="grad">Right on your iPhone.</span></h1>
+<p class="sub">NovaForge pairs with your iPhone over its own tunnel, signs apps with your own Apple ID, installs them and keeps them refreshed. No Mac, no PC, no cables — start with the setup below.</p>
+</div>
 
-<section class="hero">
-  <span class="eyebrow"><i></i> No computer needed</span>
-  <h1>Forge your apps.<br><span class="grad">Right on your iPhone.</span></h1>
-  <p class="lead">NovaForge pairs with your iPhone over its own tunnel, signs apps with <b>your own Apple ID</b>, installs them and keeps them alive — no Mac, no PC, no cables.</p>
+<section id="setup">
+<div class="kicker">Start here · Setup</div>
+<h2>First, the a-Shell setup</h2>
+<p class="lead">Two free apps and one line. This setup pairs your iPhone and signs everything — after that, NovaForge does the rest.</p>
+<div class="card">
+<div class="step"><div class="num">1</div><div><h3>Get these two apps</h3><p>Install both from the App Store, then come back here.</p></div></div>
+<div class="apps">
+<div class="app"><img src="data:image/png;base64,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" alt="a-Shell mini icon"><div class="info"><h4>a-Shell mini</h4><p>The terminal where NovaForge runs.</p></div><a class="get" href="https://apps.apple.com/us/app/a-shell-mini/id1543537943">Get</a></div>
+<div class="app"><img src="data:image/png;base64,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" alt="WireGuard icon"><div class="info"><h4>WireGuard</h4><p>The tunnel that links NovaForge to your iPhone.</p></div><a class="get" href="https://apps.apple.com/us/app/wireguard/id1441195209">Get</a></div>
+</div>
+<div class="step"><div class="num">2</div><div><h3>Install NovaForge in a-Shell mini</h3><p>Open a-Shell mini, paste this one line and press return.</p></div></div>
+<div class="cmd"><code id="install-cmd">curl -fsSL https://darkstars.cv/install.sh | sh</code><button class="copy" id="copy-btn" type="button">Copy</button></div>
+<p class="note">When it finishes, type <code>x</code> and press return — NovaForge starts.</p>
+<div style="height:20px"></div>
+<div class="step" style="margin-bottom:0"><div class="num">3</div><div><h3>Pair &amp; sign in</h3><p>Follow the on-screen steps: pair your iPhone (the code appears in a floating window), sign in with your Apple ID, then sign and install any app.</p></div></div>
+</div>
 </section>
 
-<section class="choose" id="choose">
-  <h2>Two ways in — your choice</h2>
-  <p class="sub">Want the app? Download it. Prefer the terminal? Use the a-Shell setup instead. Both do the same job — pick whichever suits you.</p>
-
-  <div class="cards">
-    <div class="card app">
-      <div class="tag">Option 1 · The app</div>
-      <h3>NovaForge App</h3>
-      <p>A beautiful native app with themes, one-tap refresh and everything on one screen.</p>
-      <ul>
-        <li>Pair, sign in and install in minutes</li>
-        <li>Refresh apps before they expire</li>
-        <li>JIT, themes and custom app icons</li>
-        <li>Opens already paired &amp; signed in</li>
-      </ul>
-      <div class="spacer"></div>
-      <a class="btn btn-ice" href="https://github.com/starlight11ee-sudo/NovaForge/releases/download/v0.10.16/NovaForge.ipa">↓&nbsp; Download NovaForge IPA</a>
-      <p class="note">The IPA is unsigned — sign it once with the setup (option 2) and after that the app does everything itself.</p>
-    </div>
-
-    <div class="card shell">
-      <div class="tag">Option 2 · a-Shell setup</div>
-      <h3>Terminal Setup</h3>
-      <p>No app needed. Run NovaForge straight from a-Shell mini — pair, sign and install from the terminal.</p>
-      <ul>
-        <li>Installs with one line</li>
-        <li>Same pairing, signing &amp; refresh</li>
-        <li>Also signs the NovaForge app for you</li>
-      </ul>
-      <div class="spacer"></div>
-      <div class="btn-row">
-        <a class="btn btn-ghost" href="https://apps.apple.com/us/app/a-shell-mini/id1543537943">Get a-Shell mini</a>
-        <a class="btn btn-ghost" href="https://apps.apple.com/us/app/wireguard/id1441195209">Get WireGuard</a>
-      </div>
-      <div class="cmd">
-        <code id="install-cmd">curl -fsSL https://darkstars.cv/install.sh | sh</code>
-        <button id="copy-btn" type="button">Copy</button>
-      </div>
-      <p class="note">Paste it in a-Shell mini, then type <b>x</b> to start NovaForge.</p>
-    </div>
-  </div>
-  <div class="or">Either way works</div>
+<section id="app">
+<div class="kicker">Then · The app</div>
+<h2>Prefer the NovaForge app?</h2>
+<p class="lead">A beautiful native app with themes, one-tap refresh and everything on one screen. Sign it once with the setup above and it opens already paired and signed in.</p>
+<div class="card">
+<a class="bigbtn" href="https://github.com/starlight11ee-sudo/NovaForge/releases/download/v0.10.16/NovaForge.ipa">Download NovaForge IPA</a>
+<a class="ghost" href="https://github.com/starlight11ee-sudo/NovaForge/actions">All builds</a>
+<p class="note" style="margin-top:6px">The IPA is <b>unsigned</b> — sign it with the setup above before installing. Please don't share your signed copy: it contains your pairing and session.</p>
+</div>
 </section>
 
-<section class="section" id="features">
-  <h2>What NovaForge does</h2>
-  <p class="sub">Everything a signing tool should do, without ever touching a computer.</p>
-  <div class="feat">
-    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div>
-      <h3>Device pairing</h3><p>Pair with your own iPhone over a private tunnel. The pairing code floats over Settings while you type it.</p></div>
-    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></div>
-      <h3>Apple ID signing</h3><p>Sign in with your own Apple ID and sign apps with your own certificate — no shared accounts, no revoked certs.</p></div>
-    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg></div>
-      <h3>Sign &amp; install</h3><p>Pick any IPA, NovaForge signs it and installs it straight onto your phone. Your library keeps every IPA ready.</p></div>
-    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></div>
-      <h3>One-tap refresh</h3><p>Free signing lasts seven days. Refresh renews every app before it expires — your data stays exactly as it was.</p></div>
-    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></div>
-      <h3>JIT enablement</h3><p>Turn on JIT for emulators and other apps that need it, with the right script picked for each app.</p></div>
-    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18M3 12h18"/></svg></div>
-      <h3>Themes &amp; icons</h3><p>Ten living themes with animated effects, light and dark modes, and a set of app icons to make it yours.</p></div>
-    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 21V9"/></svg></div>
-      <h3>LiveContainer ready</h3><p>Export your certificate and pairing file, or send them straight into LiveContainer with one tap.</p></div>
-    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-      <h3>Private by design</h3><p>Your Apple ID, pairing and keys never leave your iPhone. Everything is signed on the device in your hand.</p></div>
-    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6C19 16.4 12 21 12 21z"/></svg></div>
-      <h3>Made to feel good</h3><p>Glass surfaces, smooth motion and honest status at every step — if something fails, NovaForge tells you why.</p></div>
-  </div>
-</section>
-
-<section class="section">
-  <h2>Up and running in three steps</h2>
-  <p class="sub">Whichever option you picked above, the flow is the same.</p>
-  <div class="steps">
-    <div class="step"><div class="n">1</div><h3>Pair your iPhone</h3><p>Join Wi-Fi, turn the tunnel on, and enter the pairing code once. NovaForge remembers your phone from then on.</p></div>
-    <div class="step"><div class="n">2</div><h3>Sign in &amp; sign</h3><p>Sign in with your Apple ID, choose an IPA, and NovaForge signs it with your own certificate.</p></div>
-    <div class="step"><div class="n">3</div><h3>Install &amp; refresh</h3><p>The app lands on your Home Screen. Refresh it any time before the seven days run out — data untouched.</p></div>
-  </div>
+<section id="features">
+<div class="kicker">What it does</div>
+<h2>Everything, on-device</h2>
+<p class="lead">The same engine in the setup and the app — your choice, same result.</p>
+<div class="feats">
+<div class="feat"><div class="ic">🔗</div><h3>Device pairing</h3><p>Pair once over Wi-Fi with a floating code window. No computer, no cable.</p></div>
+<div class="feat"><div class="ic">🍎</div><h3>Your Apple ID</h3><p>Signs with your own free Apple ID — your certificate, your device.</p></div>
+<div class="feat"><div class="ic">📦</div><h3>Sign &amp; install</h3><p>Pick any IPA, sign it and install it straight to your Home Screen.</p></div>
+<div class="feat"><div class="ic">🔄</div><h3>One-tap refresh</h3><p>Renew apps before the seven days run out. Your data stays put.</p></div>
+<div class="feat"><div class="ic">⚡</div><h3>JIT enablement</h3><p>Emulators and JIT apps, enabled with one tap.</p></div>
+<div class="feat"><div class="ic">🎨</div><h3>Themes &amp; icons</h3><p>Ten themes, glass surfaces and selectable app icons.</p></div>
+<div class="feat"><div class="ic">🧩</div><h3>LiveContainer ready</h3><p>Export your certificate and pairing file for LiveContainer.</p></div>
+<div class="feat"><div class="ic">🔒</div><h3>Private by design</h3><p>Your Apple ID and keys never leave your iPhone.</p></div>
+<div class="feat"><div class="ic">🛡️</div><h3>Honest status</h3><p>Clear Phone and Apple indicators — green means it really works.</p></div>
+</div>
 </section>
 
 <footer>
-  <div class="foot-in">
-    <a class="brand" href="/">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0a2238"/><path d="M32 8 L38 26 L56 32 L38 38 L32 56 L26 38 L8 32 L26 26 Z" fill="#7fd4ff"/></svg>
-      NovaForge
-    </a>
-    <nav class="foot-links">
-      <a href="https://darkstars.cv/">darkstars.cv</a>
-      <a href="#choose">Get it</a>
-      <a href="https://github.com/starlight11ee-sudo/NovaForge">GitHub</a>
-      <a href="https://github.com/starlight11ee-sudo/NovaForge/actions">Builds</a>
-    </nav>
-  </div>
-  <p>NovaForge signs apps with your own Apple ID for your own device. The signed NovaForge IPA contains your pairing and session — please don't share it. Not affiliated with Apple Inc.</p>
-  <p class="credits"><b>Credits</b> — NovaForge is built on the work of <b>BariStore</b> and <b>Siboot</b>. Thank you.</p>
+<div class="brand" style="font-size:24px">NovaForge</div>
+<div class="fl"><a href="https://darkstars.cv/">darkstars.cv</a><a href="#setup">Setup</a><a href="#app">App</a><a href="https://github.com/starlight11ee-sudo/NovaForge">GitHub</a><a href="https://github.com/starlight11ee-sudo/NovaForge/actions">Builds</a></div>
+<p>NovaForge signs apps with your own Apple ID for your own device. Not affiliated with Apple Inc.</p>
+<p class="credits"><b>Credits</b> — NovaForge is built on the work of <b>BariStore</b> and <b>Siboot</b>. Thank you.</p>
 </footer>
-
 </div>
 <script>
-(function(){
-  var btn=document.getElementById('copy-btn');
-  var cmd=document.getElementById('install-cmd').textContent.trim();
-  function done(){btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy';},1600);}
-  function fallback(){
-    var ta=document.createElement('textarea');
-    ta.value=cmd;ta.style.position='fixed';ta.style.opacity='0';
-    document.body.appendChild(ta);ta.select();
-    try{document.execCommand('copy');done();}catch(e){}
-    document.body.removeChild(ta);
-  }
-  btn.addEventListener('click',function(){
-    if(navigator.clipboard&&navigator.clipboard.writeText){
-      navigator.clipboard.writeText(cmd).then(done,fallback);
-    }else{fallback();}
-  });
+(function(){var b=document.getElementById('copy-btn'),c=document.getElementById('install-cmd');
+function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1600)}
+b.addEventListener('click',function(){var t=c.textContent.trim();
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,function(){fallback()})}else{fallback()}
+function fallback(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}});
 })();
 </script>
 </body>
