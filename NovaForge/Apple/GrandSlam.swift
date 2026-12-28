@@ -129,7 +129,8 @@ final class GrandSlam {
         let kind = asJSON ? "application/json" : "text/x-xml-plist"
         return [("Content-Type", kind), ("Accept", kind), ("X-Mme-Client-Info", anisette.info.clientInfo),
                 ("User-Agent", anisette.info.userAgent), ("X-Xcode-Version", "14.2 (14C18)"),
-                ("X-Apple-App-Info", "com.apple.gs.xcode.auth")]
+                ("X-Apple-App-Info", "com.apple.gs.xcode.auth"),
+                ("X-Apple-Client-App-Name", "NovaForge"), ("X-Apple-I-Client-Bundle-Id", "com.novaforge.app")]
     }
 
     func url(_ key: String) throws -> String {
@@ -191,8 +192,15 @@ final class GrandSlam {
         if code == 0 { return }
         let what = "\(code) \((status["em"] as? String) ?? "")"
         Diagnostics.logApple("gsa: Apple answered \(what)")
-        if [-20101, -20970, -22406].contains(code) { throw LoginError.wrongPassword(what) }
-        if [-80045, -80046, -23782, -22410].contains(code) { throw LoginError.identityRefused(what) }
+        if [-20101, -22406].contains(code) { throw LoginError.wrongPassword(what) }
+        // Since 2026-12-25 -20970 is Apple refusing a sign-in that does not name the
+        // client app, before the password is read; NovaForge names itself, so if it
+        // still comes, retrying identities cannot help -- stop and say so.
+        if code == -20970 { throw LoginError.stop("Apple refused the sign-in before checking the password (\(what)). Check the email address for a typo, wait a while, and try again: too many attempts can lock the account.") }
+        // -29004/-29003: Apple now refuses most NEW anisette identities outright
+        // ("possible environment mismatch") and never accepts a refused one again;
+        // the caller forgets it and mints another (see login()).
+        if [-80045, -80046, -23782, -22410, -29003, -29004].contains(code) { throw LoginError.identityRefused(what) }
         if code == -20209 { throw LoginError.stop("Apple locked this Apple Account for security reasons (\(what)); unlock it at iforgot.apple.com") }
         throw LoginError.other("Apple error \(what)")
     }
@@ -496,40 +504,63 @@ extension GrandSlam {
         return out
     }
 
-    /// Signs in through every server and claim in turn until one works. Wrong password, a locked account and
-    /// throttling stop at once: more attempts with the same password risk a lock.
+    /// Signs in through candidate servers and claims until one works. Since
+    /// 2026-12-20 Apple refuses most NEW anisette identities with -29004
+    /// ("possible environment mismatch", roughly 11 in 12 by 2026-12-26) and
+    /// never accepts a refused identity again, so a refused identity is
+    /// forgotten and a fresh one minted, up to 20 identities per server on up
+    /// to three servers (the route that signed in last goes first). The
+    /// identity Apple accepts is kept and reused. Wrong password, a locked
+    /// account and throttling stop at once: more attempts with the same
+    /// password risk a lock. A refusal after the second factor (at the app
+    /// token) retries the whole sign-in, so the code may be asked again.
     static func login(email rawEmail: String, password: String, ask: @escaping (CodePrompt) async -> String?,
                       status: @escaping (String) -> Void) async throws -> (GrandSlam, Account) {
         let email = rawEmail.trimmingCharacters(in: .whitespaces).lowercased()
         var last: LoginError = .other("no anisette server answered")
         var refused: [Claim] = [], noCode: [Claim] = []
-        var attempts = 0
+        var attempts = 0, serversTried = 0
         let route = savedRoute()
         for server in await candidateServers() {
+            if serversTried >= 3 { break }
             let adv: ClientInfo
             do { adv = try await Anisette.advertised(server) } catch { Diagnostics.logApple("gsa: \(error.localizedDescription)"); last = .other(error.localizedDescription); continue }
+            serversTried += 1
             var claims = Anisette.claims
             if let route, route.0 == server { claims.removeAll { $0 == route.1 }; claims.insert(route.1, at: 0) }
-            for claim in claims {
+            var identityRefusals = 0
+            claimLoop: for claim in claims {
                 if refused.filter({ $0 == claim }).count >= 2 || noCode.contains(claim) { continue }
                 let gs: GrandSlam
                 do { gs = try await GrandSlam.make(server: server, adv: adv, claim: claim) } catch { Diagnostics.logApple("gsa: \(error.localizedDescription)"); continue }
-                attempts += 1
-                status(attempts == 1 ? "Signing in to Apple" : "Signing in to Apple (attempt \(attempts))")
-                Diagnostics.logApple("gsa: trying \(server) as \(claim.rawValue) (\(gs.anisette.info.clientInfo))")
-                do {
-                    let account = try await gs.loginOn(email: email, password: password, ask: ask)
-                    saveRoute(server, claim)
-                    return (gs, account)
-                } catch let e as LoginError {
-                    switch e {
-                    case .wrongPassword, .stop, .cancelled: throw e
-                    case .serviceRefused: refused.append(claim); last = e
-                    case .noCode: noCode.append(claim); last = e
-                    case .identityRefused: gs.anisette.forget(); last = e
-                    case .other: last = e
+                while true {
+                    if Task.isCancelled { throw LoginError.cancelled }
+                    attempts += 1
+                    status(attempts == 1 ? "Signing in to Apple" : "Signing in to Apple (attempt \(attempts))")
+                    Diagnostics.logApple("gsa: trying \(server) as \(claim.rawValue) (\(gs.anisette.info.clientInfo))")
+                    do {
+                        let account = try await gs.loginOn(email: email, password: password, ask: ask)
+                        saveRoute(server, claim)
+                        return (gs, account)
+                    } catch let e as LoginError {
+                        Diagnostics.logApple("gsa: \(server) as \(claim.rawValue): \(e.localizedDescription)")
+                        switch e {
+                        case .wrongPassword, .stop, .cancelled: throw e
+                        case .serviceRefused: refused.append(claim); last = e
+                        case .noCode: noCode.append(claim); last = e
+                        case .other: last = e
+                        case .identityRefused:
+                            gs.anisette.forget(); last = e
+                            identityRefusals += 1
+                            if identityRefusals >= 20 {
+                                Diagnostics.logApple("gsa: \(server) refused 20 identities; next server")
+                                break claimLoop
+                            }
+                            status("Apple refused that sign-in identity; trying a new one (attempt \(attempts + 1))")
+                            continue
+                        }
+                        break
                     }
-                    Diagnostics.logApple("gsa: \(server) as \(claim.rawValue): \(e.localizedDescription)")
                 }
             }
         }
@@ -542,7 +573,16 @@ extension GrandSlam {
         let route: (String, Claim) = savedRoute() ?? (Anisette.servers[0], Claim.advertised)
         let adv = try await Anisette.advertised(route.0)
         let gs = try await GrandSlam.make(server: route.0, adv: adv, claim: route.1)
-        if !account.tokenFresh { try await gs.appToken(&account); account.save() }
+        if !account.tokenFresh {
+            do { try await gs.appToken(&account) } catch LoginError.identityRefused(let w) {
+                // The saved identity is one Apple now refuses; it will never be
+                // accepted again. Forget it and send the user to a fresh sign-in,
+                // which mints new identities until one is accepted.
+                gs.anisette.forget()
+                throw LoginError.other("Apple refused the saved sign-in identity (\(w)). Sign in again: NovaForge will try new identities automatically.")
+            }
+            account.save()
+        }
         return (gs, account)
     }
 }

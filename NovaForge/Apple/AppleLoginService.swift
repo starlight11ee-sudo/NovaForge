@@ -9,6 +9,7 @@ final class AppleLoginService: ObservableObject {
     private(set) var account: Account?
     private var continuation: CheckedContinuation<String?, Never>?
     private var running = false
+    private var loginTask: Task<Void, Never>?
     private var gs: GrandSlam?
     private var cachedTeam: Team?
 
@@ -29,7 +30,7 @@ final class AppleLoginService: ObservableObject {
         running = true
         Diagnostics.logApple("--- sign-in started ---")
         phase = .working("Signing in to Apple")
-        Task {
+        loginTask = Task {
             do {
                 let (g, acct) = try await GrandSlam.login(
                     email: email, password: password,
@@ -44,9 +45,13 @@ final class AppleLoginService: ObservableObject {
                 phase = .failed(error.localizedDescription)
                 Diagnostics.logApple("sign-in failed: \(error.localizedDescription)")
             }
-            running = false
+            running = false; loginTask = nil
         }
     }
+
+    /// Stops the identity retries between attempts (an attempt already
+    /// talking to Apple finishes first).
+    func cancelLogin() { loginTask?.cancel() }
 
     private func ask(_ p: CodePrompt) async -> String? {
         await withCheckedContinuation { (cont: CheckedContinuation<String?, Never>) in
@@ -78,7 +83,15 @@ final class AppleLoginService: ObservableObject {
             gs = g; account = a
         }
         guard let g = gs, var a = account else { throw LoginError.other("Sign in first") }
-        if !a.tokenFresh { try await g.appToken(&a); a.save(); account = a }
+        if !a.tokenFresh {
+            do { try await g.appToken(&a) } catch LoginError.identityRefused(let w) {
+                g.anisette.forget(); gs = nil
+                let message = "Apple refused the saved sign-in identity (\(w)). Sign in again: NovaForge will try new identities automatically."
+                phase = .failed(message)
+                throw LoginError.other(message)
+            }
+            a.save(); account = a
+        }
         return Portal(gs: g, account: a)
     }
 

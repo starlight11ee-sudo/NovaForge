@@ -8,7 +8,7 @@ struct AnisetteHeaders {
     var pairs: [(String, String)] { [("X-Mme-Device-Id", deviceID), ("X-Apple-I-MD", otp), ("X-Apple-I-MD-M", machineID)] }
     /// The cpd ("client provided data") dictionary GrandSlam requests carry.
     func cpd() -> [String: Any] {
-        var d: [String: Any] = ["bootstrap": "true", "icscrec": "true", "loc": "en_US", "pbe": "false", "prkgen": "true", "svct": "iCloud"]
+        var d: [String: Any] = ["bootstrap": "true", "icscrec": "true", "loc": "en_US", "pbe": "false", "prkgen": "true", "svct": "iCloud", "capp": "NovaForge"]
         for (k, v) in pairs { d[k] = v }
         return d
     }
@@ -63,7 +63,9 @@ final class Anisette {
         switch claim {
         case .advertised:
             let ua = adv.userAgent.trimmingCharacters(in: .whitespaces)
-            return ClientInfo(clientInfo: adv.clientInfo.trimmingCharacters(in: .whitespaces), userAgent: ua.isEmpty ? akdUserAgent : ua)
+            // "<macOS;" is answered with HTTP 503; the same Mac as "<Mac OS X;" is taken.
+            let info = adv.clientInfo.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "<macOS;", with: "<Mac OS X;")
+            return ClientInfo(clientInfo: info, userAgent: ua.isEmpty ? akdUserAgent : ua)
         case .currentMac: return ClientInfo(clientInfo: currentMacClientInfo, userAgent: currentMacUserAgent)
         }
     }

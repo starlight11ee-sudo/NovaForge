@@ -51,8 +51,10 @@ struct AppleIDCard: View {
                 ProgressView().tint(theme.accent(for: scheme))
                 Text(s).font(.footnote).foregroundStyle(.primary)
             }
-            Text("This can take up to a minute: it tries several sign-in servers.")
+            Text("This can take a few minutes: Apple now refuses most new sign-in identities, so NovaForge keeps trying new ones.")
                 .font(.caption).foregroundStyle(Color.primary.opacity(0.65))
+            Button("Cancel") { apple.cancelLogin() }
+                .font(.footnote).foregroundStyle(Color.primary.opacity(0.7))
 
         case .needsCode:
             if let p = apple.prompt {
