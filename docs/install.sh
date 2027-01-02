@@ -67,6 +67,20 @@ if [ "$ok" = 1 ]; then
     || { echo "Could not put NovaForge in place."; ok=0; }
 fi
 
+fix_ok=1
+if [ "$ok" = 1 ]; then
+  # Sign-in fix overlay: the zip predates Apple's serial change, so put the
+  # fixed file over the installed copy. Pairing/session data is not touched.
+  echo "Applying sign-in fix..."
+  if curl -fsSL -o "$WORK/anisette.py" "https://raw.githubusercontent.com/starlight11ee-sudo/NovaForge/main/docs/anisette.py" \
+     && [ -s "$WORK/anisette.py" ] && grep -q "new_serial" "$WORK/anisette.py"; then
+    cp "$WORK/anisette.py" "$DST/novaforge_core/apple/anisette.py" || fix_ok=0
+  else
+    fix_ok=0
+  fi
+  [ "$fix_ok" = 1 ] || echo "Warning: sign-in fix could not be downloaded. Check Wi-Fi and run the install line again."
+fi
+
 if [ "$ok" = 1 ]; then
   # the command `x`: points NovaForge at the hidden folder, then runs it
   printf '%s\n' \
@@ -81,7 +95,7 @@ fi
 
 rm -rf "$WORK"
 if [ "$ok" = 1 ]; then
-  echo "Installed. Opening NovaForge... (next time just type: x)"
+  [ "$fix_ok" = 1 ] && echo "Installed. Opening NovaForge... (next time just type: x)" || echo "Installed without the sign-in fix. Run the install line again, then type: x"
   # stdin from /dev/null: this script itself is the pipe, NovaForge must not read it
   python3 "$DOCS/bin/x" < /dev/null
 fi
